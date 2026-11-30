@@ -1710,26 +1710,27 @@ export default function Customers({ onOpenDetail }: { onOpenDetail?: () => void 
             {/* 거래처 필터 — 오른쪽 끝(전에 '자세히 보기'가 있던 자리).
                 아래 카드·추이·도넛·랭킹이 전부 이 선택을 따른다. 켜져 있을 때는
                 숫자가 전체가 아니라는 걸 버튼만 봐도 알 수 있게 색을 바꾼다. */}
-            {/* 계정 상세 패널 우상단의 동그란 아이콘 버튼(PanelIconButton)과 같은 모양.
-                걸려 있을 때는 배경을 진하게 하고 **몇 곳인지는 작은 배지**로 올린다 —
-                동그라미 안에 숫자를 같이 넣으면 아이콘이 찌그러진다. */}
+            {/* 주문 화면 우상단의 필터 버튼과 **같은 값**이다
+                (Orders.tsx: pressable-tab · 30×30 · rounded-9 · 깔때기 14px).
+                걸려 있을 때는 배경을 진하게 하고 몇 곳인지는 배지로 올린다 —
+                버튼 안에 숫자를 같이 넣으면 아이콘이 찌그러진다. */}
             <div className="relative ml-auto flex-shrink-0">
               <button
                 onClick={() => setPanelFilterOpen(v => !v)}
                 title={panelFilter === null ? '거래처 고르기' : `${panelFilter.size}곳만 보는 중`}
                 aria-label={panelFilter === null ? '거래처 고르기' : `${panelFilter.size}곳만 보는 중`}
-                className={`pressable-soft relative w-[34px] h-[34px] rounded-full flex items-center justify-center transition-colors ${
+                className={`pressable-tab relative w-[30px] h-[30px] rounded-[9px] flex items-center justify-center transition-colors ${
                   panelFilter !== null
                     ? 'bg-[#6A635E] text-[#FCFCFC] hover:brightness-110'
-                    : 'bg-[#F2F2F2] text-[#6A635E] hover:bg-[#E5E5E5]'
+                    : 'bg-[#F2F2F2] text-[#787878] hover:bg-[#E8E4E2]'
                 }`}
               >
-                <svg width="15" height="15" viewBox="0 0 14 14" fill="none">
-                  <path d="M1.5 2.5h11L8.2 7.6v4L5.8 12.5V7.6L1.5 2.5z"
-                        stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round"/>
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                  <path d="M2 3.5h12L9.3 8.8v3.9l-2.6 1.3V8.8L2 3.5Z"
+                        stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
                 </svg>
                 {panelFilter !== null && (
-                  <span className="absolute -top-[2px] -right-[2px] min-w-[15px] h-[15px] px-[3px] rounded-full bg-[#2C261F] text-white text-[10px] font-semibold flex items-center justify-center">
+                  <span className="absolute -top-[4px] -right-[4px] min-w-[15px] h-[15px] px-[3px] rounded-full bg-[#2C261F] text-[#FCFCFC] text-[9px] font-medium leading-[15px] text-center pointer-events-none">
                     {panelFilter.size}
                   </span>
                 )}
@@ -2803,7 +2804,13 @@ export default function Customers({ onOpenDetail }: { onOpenDetail?: () => void 
 }
 
 // 우측 사이드 패널 — 고객 선택 시 "고객현황" 집계 대신 해당 고객 상세정보로 전환 (Figma node 644:372)
-/** 패널 제목 옆 동그란 아이콘 버튼 — 수정 · 이용내역서 · QR 보기 */
+/**
+ * 패널 제목 옆 아이콘 버튼 — 수정 · 이용내역서 · QR 보기.
+ *
+ * 모양은 주문 화면 우상단의 쓰레기통·필터 버튼과 **같은 값**이다
+ * (Orders.tsx: pressable-tab · 30×30 · rounded-9 · #F2F2F2/#787878).
+ * 전엔 여기만 동그라미라 같은 종류의 버튼이 화면마다 달라 보였다.
+ */
 function PanelIconButton({
   onClick, label, children,
 }: {
@@ -2817,7 +2824,7 @@ function PanelIconButton({
       onClick={onClick}
       title={label}
       aria-label={label}
-      className="pressable-soft w-[34px] h-[34px] rounded-full bg-[#F2F2F2] text-[#6A635E] flex items-center justify-center hover:bg-[#E5E5E5] transition-colors"
+      className="pressable-tab w-[30px] h-[30px] rounded-[9px] bg-[#F2F2F2] text-[#787878] flex items-center justify-center hover:bg-[#E8E4E2] transition-colors"
     >
       {children}
     </button>
@@ -2899,20 +2906,20 @@ function CustomerDetailPanel({
               무슨 버튼인지는 title 과 aria-label 로 남긴다. */}
           <div className="flex-shrink-0 flex items-center gap-[6px] pl-[12px]">
             <PanelIconButton onClick={onEdit} label="계정정보 수정">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M12 20h9" />
                 <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
               </svg>
             </PanelIconButton>
             <PanelIconButton onClick={onOpenStatement} label="이용내역서">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
                 <rect x="8" y="2" width="8" height="4" rx="1" />
                 <path d="M8 11h8M8 15h5" />
               </svg>
             </PanelIconButton>
             <PanelIconButton onClick={onQr} label="QR 보기">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
                 <rect x="3" y="3" width="7" height="7" rx="1" />
                 <rect x="14" y="3" width="7" height="7" rx="1" />
                 <rect x="3" y="14" width="7" height="7" rx="1" />
