@@ -228,11 +228,9 @@ export default function SoldOutHidden() {
           const ids = g.items.map(r => r.id)
           return (
             <div key={g.name} style={{ marginTop: 18 }}>
-              {/* 상위(분류·옵션그룹)와 하위(메뉴·옵션)를 가르는 굵은 막대.
-                  줄 사이 실선(1px)과 같은 굵기면 둘이 같은 층으로 읽힌다 —
-                  여기서 한 묶음이 끝나고 새로 시작한다는 걸 두께로 말한다. */}
-              <div className="bg-[#DDD8D4] rounded-full" style={{ height: 3, margin: '0 12px' }} />
-              <div className="flex items-center gap-[12px] px-[12px]" style={{ height: 42 }}>
+              {/* 묶음 사이는 **여백**(marginTop 18)으로만 가른다. 막대를 그어 봤는데
+                  분류가 몇 개 안 되는 화면(지금 5~6줄)에서는 줄보다 선이 더 눈에 띄었다. */}
+              <div className="flex items-center gap-[12px] px-[12px]" style={{ height: 40 }}>
                 <SelectBox
                   state={categoryState(checked, ids)}
                   onChange={() => setChecked(prev => toggleCategory(prev, ids))}
