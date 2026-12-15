@@ -16,6 +16,10 @@ import { useMenuForm } from '../components/menu/use-menu-form'
 import { MenuTagBadges, MenuTagRow } from '../components/menu/tag-badges'
 import { menuGrid, GRID_PAD, GRID_GAP, THUMB } from '../lib/menu-grid'
 import { filterMenus, filterCategories, normalize as normSearch } from '../lib/menu-search'
+import { MenuLayoutToggle, LAYOUT_TOGGLE_BLOCK, type MenuLayout } from '../components/menu/MenuLayoutToggle'
+import { toggleOne, toggleCategory, categoryState } from '../lib/menu-selection'
+import Pressable from '../components/menu/Pressable'
+import SelectBox from '../components/ui/SelectBox'
 
 type MenuTab      = 'menu' | 'option' | 'category'
 import type { SoldOutState } from '../components/menu/menu-form-types'
@@ -31,6 +35,15 @@ import {
 
 /** 보기 모드 로컬 캐시 키 — 서버값(stores.menu_display_mode)이 올 때까지 쓴다 */
 const MENU_MODE_KEY = 'sallaria_pos_menu_view_mode'
+/**
+ * 박스형/리스트형 — 이건 **이 PC 에만** 둔다.
+ *
+ * 옆의 menu_display_mode·메뉴 이미지 표시 같은 건 stores 에 저장해 다른 기기에서도
+ * 같게 맞추지만, 여기는 화면 폭을 타는 선택이다. 1024 POS 는 리스트가 편하고
+ * 넓은 모니터는 박스가 편한데, 서버에 두면 한쪽을 다른 쪽에 강요하게 된다.
+ * 컬럼을 늘리지 않아 운영 DB 도 안 건드린다.
+ */
+const MENU_LAYOUT_KEY = 'sallaria_pos_menu_layout'
 
 // ── 품절 상태 헬퍼 ────────────────────────────────────────────────────────────
 function getSoldOutState(soldOut: boolean, soldOutUntil: string | null | undefined): SoldOutState {
@@ -196,6 +209,21 @@ export default function Menus() {
       return v === 'individual' || v === 'category' ? v : 'category'
     } catch { return 'category' }
   })
+  /**
+   * 박스형 / 리스트형. 두 모드가 **값을 공유한다** — 메뉴 보기에서 리스트로 바꾸고
+   * 카테고리 보기로 넘어가면 거기도 리스트다. 모드마다 따로 기억하면 같은 버튼이
+   * 같은 자리에서 다른 답을 해서, 왜 안 바뀌나 싶어 한 번 더 누르게 된다.
+   */
+  const [menuLayout, setMenuLayout] = useState<MenuLayout>(() => {
+    try {
+      const v = localStorage.getItem(MENU_LAYOUT_KEY)
+      return v === 'list' || v === 'box' ? v : 'box'
+    } catch { return 'box' }
+  })
+  function changeMenuLayout(v: MenuLayout) {
+    setMenuLayout(v)
+    try { localStorage.setItem(MENU_LAYOUT_KEY, v) } catch { /* 사생활 보호 모드 등 — 화면은 그대로 바뀐다 */ }
+  }
   const [itemCountVisible, setItemCountVisible] = useState(true)
   const [categoryTextSize, setCategoryTextSize] = useState<'default' | 'large'>('default')
   const [menuEditMode,     setMenuEditMode]     = useState(false)
@@ -1218,6 +1246,18 @@ export default function Menus() {
         const { cols: COLS, cardW: CARD_W, colStep: COL_STEP, namePadR: NAME_PAD_R } =
           menuGrid(gridAreaW, itemImageVisible)
         const countOf = (catId: string) => menus.filter(m => m.categoryId === catId).length
+        /** 그 분류에 속한 메뉴코드들 — 카테고리 줄의 선택박스가 통째로 넣고 뺄 대상 */
+        const codesOf = (catId: string) => menus.filter(m => m.categoryId === catId).map(m => m.code)
+        /**
+         * '고르는 중' 인가.
+         *
+         * 하나라도 골라져 있으면 탭은 **열기가 아니라 고르기**다. 꾹 눌러 하나를 고른
+         * 뒤 "다른 메뉴들까지 선택" 하려면 두 번째부터는 그냥 탭이어야 하기 때문이다.
+         * 다 풀면(하단 바의 ✕ 포함) 저절로 평소대로 돌아온다 — 모드를 끄는 버튼을
+         * 따로 두지 않는 이유다.
+         */
+        const picking = checked.size > 0
+        const pickMenu = (code: string) => setChecked(prev => toggleOne(prev, code))
         const selectedCat = categories.find(c => c.id === previewCatId) ?? null
         const itemsOfSelectedCat = selectedCat
           ? filterMenus(menus, categories, search).filter(m => m.categoryId === selectedCat.id)
@@ -1249,6 +1289,14 @@ export default function Menus() {
         const CAT_UNDO_TOP      = 66
         const INDIV_HEADING_GAP = 29
         const INDIV_GROUP_GAP   = 24
+        /**
+         * 리스트형 한 줄 높이.
+         *
+         * 48 은 터치로 집기에 모자라지 않은 최소선이다(POS 는 손가락으로 쓴다).
+         * 카드(117)의 절반 이하라 같은 화면에 두 배 넘게 들어간다 — 리스트형을
+         * 만든 이유가 그거다.
+         */
+        const CAT_ROW_H = 48
         // 검색 — 좌상단 입력창. 2026-11-10 까지 **거르는 코드가 아예 없었다**
         // (입력은 되는데 그 값을 쓰는 곳이 한 줄도 없었다). lib/menu-search.ts 참고.
         // ── 카테고리 pill 줄 접기 (상태 선언부 주석 참고) ──
@@ -1366,6 +1414,30 @@ export default function Menus() {
                    바로 붙어 보이지 않도록 padding-bottom 확보 */}
               <div className="absolute overflow-y-auto pb-[26px]" style={{ left: 0, top: 0, right: 0, bottom: 0 }}>
 
+              {/* 박스형 / 리스트형.
+                  두 모드에서 **자리가 다르다** — 메뉴 보기는 분류 pill 띠 아래(= '펼치기'
+                  바로 밑), 카테고리 보기는 상단 '카테고리 추가' 바로 밑. 어느 쪽이든
+                  "지금 보고 있는 목록" 바로 위에 붙어 있어야 무엇을 바꾸는 버튼인지
+                  설명 없이 읽힌다. 오른쪽 끝 정렬도 둘이 같다(GRID_PAD).
+                  편집모드에는 안 띄운다 — 거긴 드래그가 주인이다. */}
+              {!menuEditMode && (
+                <div
+                  className="absolute"
+                  style={{
+                    right: GRID_PAD,
+                    top: menuViewMode === 'individual'
+                      ? 62 + pillShownH + (pillShownH > 0 ? 8 : 0)
+                      : 62,
+                  }}
+                >
+                  <MenuLayoutToggle
+                    value={menuLayout}
+                    onChange={changeMenuLayout}
+                    subject={menuViewMode === 'individual' ? '메뉴' : '카테고리'}
+                  />
+                </div>
+              )}
+
               {/* 카테고리 빠른 선택 — **메뉴 보기 모드**에만 둔다.
                   카테고리 모드에는 분류 카드가 이미 깔려 있어서 같은 걸 두 번 보여주는
                   꼴이었다. 정작 필요한 쪽은 여기다 — 메뉴 보기는 분류별로 묶인 긴 목록이라
@@ -1431,21 +1503,62 @@ export default function Menus() {
                   className="absolute flex justify-center"
                   style={{
                     left: GRID_PAD, right: GRID_PAD,
-                    top: 62 + 12 + Math.ceil(listForLeft.length / COLS) * 123 + 4,
+                    top: menuLayout === 'list'
+                      // 리스트형은 줄 높이(CAT_ROW_H)로 쌓인다 — 카드 123 이 아니다
+                      ? 62 + 12 + LAYOUT_TOGGLE_BLOCK + listForLeft.length * CAT_ROW_H + 10
+                      : 62 + 12 + LAYOUT_TOGGLE_BLOCK + Math.ceil(listForLeft.length / COLS) * 123 + 4,
                   }}
                 >
                   <AddMoreButton label="카테고리 추가하기" onClick={() => setCategoryAddOpen(true)} />
                 </div>
               )}
 
-              {menuViewMode === 'category' && !menuEditMode && (
-                listForLeft.length === 0 ? (
-                  <div className="absolute text-[17px] text-[#ADADAD]" style={{ left: 26, top: 71 }}>
-                    {/* '아직 없다' 와 '검색에 안 걸린다' 는 다른 말이다 —
-                        검색 중인데 '등록된 게 없다'고 하면 지운 줄 안다 */}
-                    {searching ? `'${search.trim()}' 에 맞는 결과가 없어요` : '아직 등록된 카테고리가 없습니다.'}
-                  </div>
-                ) : listForLeft.map((cat, i) => {
+              {menuViewMode === 'category' && !menuEditMode && menuLayout === 'list' && listForLeft.length > 0 && (
+                <div className="absolute" style={{ left: GRID_PAD, right: GRID_PAD, top: 62 + 12 + LAYOUT_TOGGLE_BLOCK }}>
+                  {listForLeft.map(cat => {
+                    const codes = codesOf(cat.id)
+                    const state = categoryState(checked, codes)
+                    return (
+                      <div
+                        key={cat.id}
+                        onClick={() => { setPreviewCatId(cat.id); setOptionPanelMenu(null) }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPreviewCatId(cat.id); setOptionPanelMenu(null) } }}
+                        className={`flex items-center gap-[12px] px-[12px] border-b border-[#EDEBE9] cursor-pointer transition-colors ${
+                          previewCatId === cat.id ? 'bg-[#E5E5E5]' : 'hover:bg-[#F7F6F5]'
+                        }`}
+                        style={{ height: CAT_ROW_H }}
+                      >
+                        {/* 분류 통째로 고르기 — 담기는 건 분류가 아니라 **그 안의 메뉴들**이다.
+                            하단 일괄 액션바가 메뉴코드만 읽기 때문(lib/menu-selection.ts). */}
+                        <SelectBox
+                          state={state}
+                          onChange={() => setChecked(prev => toggleCategory(prev, codes))}
+                          label={`${cat.name} 메뉴 ${codes.length}개 ${state === 'all' ? '선택 해제' : '전체 선택'}`}
+                        />
+                        <span className={`flex-1 min-w-0 truncate font-semibold text-ink ${catTextSizeClass}`}>{cat.name}</span>
+                        {itemCountVisible && (
+                          <span className="flex-shrink-0 text-[17px] font-light text-ink">{countOf(cat.id)}개</span>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+
+              {/* 비어 있다는 말은 보기 방식과 무관하게 **한 번만** — 박스/리스트 양쪽에
+                  같은 문구를 복사해 두면 한쪽만 고치게 된다 */}
+              {menuViewMode === 'category' && !menuEditMode && listForLeft.length === 0 && (
+                <div className="absolute text-[17px] text-[#ADADAD]" style={{ left: 26, top: 71 + LAYOUT_TOGGLE_BLOCK }}>
+                  {/* '아직 없다' 와 '검색에 안 걸린다' 는 다른 말이다 —
+                      검색 중인데 '등록된 게 없다'고 하면 지운 줄 안다 */}
+                  {searching ? `'${search.trim()}' 에 맞는 결과가 없어요` : '아직 등록된 카테고리가 없습니다.'}
+                </div>
+              )}
+
+              {menuViewMode === 'category' && !menuEditMode && menuLayout === 'box' && (
+                listForLeft.map((cat, i) => {
                   const col = i % COLS
                   const row = Math.floor(i / COLS)
                   return (
@@ -1455,7 +1568,7 @@ export default function Menus() {
                       className={`absolute rounded-[13px] shadow-[0px_1px_8.3px_1px_rgba(0,0,0,0.1)] text-left transition-colors ${
                         previewCatId === cat.id ? 'bg-[#E5E5E5]' : 'bg-[#FCFCFC]'
                       }`}
-                      style={{ left: GRID_PAD + col * COL_STEP, top: 62 + 12 + row * 123, width: CARD_W, height: 117 }}
+                      style={{ left: GRID_PAD + col * COL_STEP, top: 62 + 12 + LAYOUT_TOGGLE_BLOCK + row * 123, width: CARD_W, height: 117 }}
                     >
                       <div className={`absolute ${catTextSizeClass} font-semibold text-ink leading-snug`} style={{ left: 10, top: 10, right: 10 }}>
                         {cat.name}
@@ -1565,7 +1678,7 @@ export default function Menus() {
                   // 비어 있는 이유가 셋이라 말을 갈라 둔다. 하나로 뭉뚱그리면
                   // 분류를 골라서 빈 건데 '등록된 메뉴가 없다'고 해서 다 지운 줄 안다.
                   // pill 띠는 그대로 둔다 — 안 그러면 '전체'로 되돌아갈 길이 사라진다.
-                  <div style={{ paddingLeft: GRID_PAD, paddingRight: GRID_PAD, paddingTop: 71 + pillShownH }}>
+                  <div style={{ paddingLeft: GRID_PAD, paddingRight: GRID_PAD, paddingTop: 71 + pillShownH + LAYOUT_TOGGLE_BLOCK }}>
                     <div className="text-[17px] text-[#ADADAD]">
                       {searching            ? `'${search.trim()}' 에 맞는 메뉴가 없어요`
                        : previewCatId !== 'all' ? '이 분류에는 아직 메뉴가 없어요'
@@ -1577,19 +1690,61 @@ export default function Menus() {
                     </div>
                   </div>
                 ) : (
-                  <div style={{ paddingTop: INDIV_FIRST_TOP + pillShownH, paddingLeft: GRID_PAD, paddingRight: GRID_PAD }}>
+                  <div style={{ paddingTop: INDIV_FIRST_TOP + pillShownH + LAYOUT_TOGGLE_BLOCK, paddingLeft: GRID_PAD, paddingRight: GRID_PAD }}>
                     {individualGroups.map(({ cat, items }, gi) => (
                       <div key={cat.id} style={{ marginTop: gi > 0 ? INDIV_GROUP_GAP : 0 }}>
-                        <div className="text-[18px] font-semibold text-ink" style={{ marginBottom: INDIV_HEADING_GAP }}>
+                        <div className="text-[18px] font-semibold text-ink" style={{ marginBottom: menuLayout === 'list' ? 10 : INDIV_HEADING_GAP }}>
                           {cat.name}
                         </div>
+                        {menuLayout === 'list' ? (
+                          /* 리스트형 — 사진 없이 **이름만**. 가격·태그까지 넣으면 줄이 다시
+                             카드만큼 두꺼워져서, 한 화면에 더 담으려던 이유가 없어진다.
+                             (판매 상태는 글자를 흐리게 해서 줄 두께를 안 늘리고 말한다) */
+                          <div>
+                            {items.map(menu => {
+                              const on = checked.has(menu.code)
+                              return (
+                                <Pressable
+                                  key={menu.code}
+                                  onClick={() => {
+                                    // 고르는 중이면 탭은 고르기다 — 꾹 누른 뒤 둘째부터 그냥 탭
+                                    if (picking) pickMenu(menu.code)
+                                    else { openOptionPanel(menu); setRightTab('items') }
+                                  }}
+                                  onLongPress={() => pickMenu(menu.code)}
+                                  className={`flex items-center gap-[12px] px-[12px] border-b border-[#EDEBE9] cursor-pointer transition-colors ${
+                                    on ? 'bg-[#EFECEA]'
+                                       : optionPanelMenu?.code === menu.code ? 'bg-[#E5E5E5]' : 'hover:bg-[#F7F6F5]'
+                                  } ${!menu.active || menu.soldOut ? 'opacity-60' : ''}`}
+                                  style={{ height: CAT_ROW_H }}
+                                >
+                                  <SelectBox
+                                    state={on ? 'all' : 'none'}
+                                    onChange={() => pickMenu(menu.code)}
+                                    label={`${menu.name} ${on ? '선택 해제' : '선택'}`}
+                                  />
+                                  <span className={`flex-1 min-w-0 truncate font-semibold text-ink ${menuTextSize === 'large' ? 'text-[17px]' : 'text-[15px]'}`}>
+                                    {menu.name}
+                                  </span>
+                                </Pressable>
+                              )
+                            })}
+                          </div>
+                        ) : (
                         <div className="grid" style={{ gridTemplateColumns: `repeat(${COLS}, ${CARD_W}px)`, columnGap: GRID_GAP, rowGap: 6 }}>
-                          {items.map(menu => (
-                            <button
+                          {items.map(menu => {
+                            const on = checked.has(menu.code)
+                            return (
+                            <Pressable
                               key={menu.code}
-                              onClick={() => { openOptionPanel(menu); setRightTab('items') }}
-                              className={`relative flex flex-col rounded-[10px] shadow-[0px_1px_8.3px_1px_rgba(0,0,0,0.1)] text-left transition-colors p-[10px] ${
-                                optionPanelMenu?.code === menu.code ? 'bg-[#E5E5E5]' : 'bg-[#FCFCFC]'
+                              onClick={() => {
+                                if (picking) pickMenu(menu.code)
+                                else { openOptionPanel(menu); setRightTab('items') }
+                              }}
+                              onLongPress={() => pickMenu(menu.code)}
+                              className={`relative flex flex-col rounded-[10px] shadow-[0px_1px_8.3px_1px_rgba(0,0,0,0.1)] text-left transition-colors p-[10px] cursor-pointer ${
+                                on ? 'bg-[#EFECEA] ring-2 ring-[#2C261F]'
+                                   : optionPanelMenu?.code === menu.code ? 'bg-[#E5E5E5]' : 'bg-[#FCFCFC]'
                               } ${!menu.active || menu.soldOut ? 'opacity-60' : ''}`}
                               style={{ minHeight: 86 }}
                             >
@@ -1602,9 +1757,22 @@ export default function Menus() {
                               ) : (
                                 <div className="absolute bg-[#F2F2F2] rounded-[6px]" style={{ right: 10, top: 10, width: THUMB, height: THUMB }} />
                               ))}
-                            </button>
-                          ))}
+                              {/* 박스형엔 선택박스가 없다 — 고른 걸 알려면 표식이 필요하다.
+                                  ⚠️ 왼쪽 아래에 뒀더니 **가격을 가렸다**("12,500원" 이 "500원"
+                                  으로 보였다). 카드에서 비어 있는 모서리는 오른쪽 아래뿐이다 —
+                                  썸네일은 오른쪽 위, 이름은 왼쪽 위, 가격은 왼쪽 아래다. */}
+                              {on && (
+                                <div className="absolute flex items-center justify-center rounded-full bg-[#2C261F]" style={{ right: 8, bottom: 8, width: 20, height: 20 }}>
+                                  <svg width="12" height="12" viewBox="0 0 14 14" fill="none" aria-hidden>
+                                    <path d="M3 7.4L5.8 10L11 4.4" stroke="#FCFCFC" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                                  </svg>
+                                </div>
+                              )}
+                            </Pressable>
+                            )
+                          })}
                         </div>
+                        )}
                       </div>
                     ))}
                     {/* 목록 맨 아래 — 긴 목록을 끝까지 훑고 "없네" 하는 자리 */}
@@ -2019,20 +2187,39 @@ export default function Menus() {
                         <div className="text-[16px] text-[#ADADAD] py-[13px]">이 카테고리에 메뉴가 없습니다.</div>
                       ) : (
                         <div className="grid grid-cols-2 gap-x-[14px] gap-y-[26px]">
-                          {itemsOfSelectedCat.map(menu => (
-                            <button key={menu.code} onClick={() => openMenuFormEdit(menu)} className={`text-left ${!menu.active || menu.soldOut ? 'opacity-60' : ''}`}>
+                          {/* 카테고리 모드에서 **메뉴는 여기**에만 있다. 숨김·품절은 메뉴 단위
+                              작업이라 꾹 누르기 다중선택도 좌측 분류가 아니라 이쪽에 붙는다. */}
+                          {itemsOfSelectedCat.map(menu => {
+                            const on = checked.has(menu.code)
+                            return (
+                            <Pressable
+                              key={menu.code}
+                              onClick={() => { if (picking) pickMenu(menu.code); else openMenuFormEdit(menu) }}
+                              onLongPress={() => pickMenu(menu.code)}
+                              className={`relative text-left cursor-pointer rounded-[13px] transition-shadow ${
+                                on ? 'ring-2 ring-[#2C261F]' : ''
+                              } ${!menu.active || menu.soldOut ? 'opacity-60' : ''}`}
+                            >
                               {menu.imageUrl ? (
                                 <img src={menu.imageUrl} alt="" className="rounded-[13px] object-cover w-full" style={{ aspectRatio: '1/1' }} />
                               ) : (
                                 <div className="rounded-[13px] bg-[#F2F2F2] w-full" style={{ aspectRatio: '1/1' }} />
+                              )}
+                              {on && (
+                                <div className="absolute flex items-center justify-center rounded-full bg-[#2C261F]" style={{ left: 8, top: 8, width: 22, height: 22 }}>
+                                  <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden>
+                                    <path d="M3 7.4L5.8 10L11 4.4" stroke="#FCFCFC" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                                  </svg>
+                                </div>
                               )}
                               <div className="text-[17px] font-medium text-ink mt-[8px] leading-snug">{menu.name}</div>
                               <div className="flex items-center justify-between mt-[6px]">
                                 <span className="text-[17px] font-medium text-ink">{won(menu.price)}</span>
                                 <MenuTagBadges menu={menu} />
                               </div>
-                            </button>
-                          ))}
+                            </Pressable>
+                            )
+                          })}
                         </div>
                       )}
                     </div>
