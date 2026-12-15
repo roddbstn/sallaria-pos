@@ -1,0 +1,330 @@
+import { useState, useEffect, useMemo } from 'react'
+import { supabase } from '../lib/supabase'
+import { useStore } from '../lib/store-context'
+import { won } from '../lib/ipc'
+import { normalize as normSearch } from '../lib/menu-search'
+import { bulkPatch, soldOutState, type BulkAction } from '../lib/menu-bulk'
+import { toggleOne, toggleCategory, categoryState } from '../lib/menu-selection'
+import SelectBox from '../components/ui/SelectBox'
+import Pressable from '../components/menu/Pressable'
+import { TOAST_BOX } from '../components/BottomToast'
+import LoadingBlock from '../components/ui/LoadingBlock'
+
+/**
+ * 품절·숨김 화면.
+ *
+ * 메뉴 화면은 **파는 것**을 다룬다 — 분류를 짜고 사진을 바꾸고 값을 고친다.
+ * 여기는 반대다. **지금 못 파는 것**만 모아 놓고 푸는 자리다.
+ *
+ * 왜 따로 떼어 놨나: 품절·숨김은 메뉴판 곳곳에 흩어져 있다. 160개가 넘는 목록에서
+ * 어제 품절해 둔 셋을 찾으려면 분류를 하나씩 열어 가며 눈으로 훑어야 했다.
+ * 아침에 "뭐가 막혀 있더라"를 확인하는 게 하루 첫 일인데 그게 제일 느렸다.
+ *
+ * 그래서 이 화면의 기본값은 **품절·숨김만 보기**다. 판매중은 애초에 들어오지 않는다
+ * (그건 메뉴 화면이 하는 일이다).
+ */
+
+type Kind = 'menu' | 'option'
+
+interface Row {
+  id:       string
+  name:     string
+  price:    number
+  /** 메뉴면 분류명, 옵션이면 옵션그룹명 */
+  group:    string
+  soldOut:  boolean
+  soldOutUntil: string | null
+  hidden:   boolean
+}
+
+export default function SoldOutHidden() {
+  const { storeId } = useStore()
+  const [kind,    setKind]    = useState<Kind>('menu')
+  const [search,  setSearch]  = useState('')
+  // 두 조건은 **OR** 다. 품절이면서 숨김인 것도 있어서 둘 다 끄면 볼 게 없다.
+  const [showSoldOut, setShowSoldOut] = useState(true)
+  const [showHidden,  setShowHidden]  = useState(true)
+  const [checked, setChecked] = useState<Set<string>>(new Set())
+  const [menuRows,   setMenuRows]   = useState<Row[]>([])
+  const [optionRows, setOptionRows] = useState<Row[]>([])
+  const [loading, setLoading] = useState(true)
+  const [toast,   setToast]   = useState<string | null>(null)
+
+  function flash(msg: string) {
+    setToast(msg)
+    setTimeout(() => setToast(null), 2200)
+  }
+
+  async function load() {
+    if (!storeId) return
+    setLoading(true)
+
+    // 메뉴 — 품절이거나 숨김인 것만 서버에서 거른다. 160개를 다 받아 와서 거르면
+    // 느린 매장 PC 에서 첫 그림이 눈에 띄게 늦다.
+    const { data: menus } = await supabase
+      .from('menus')
+      .select('id, name, base_price, is_sold_out, sold_out_until, is_hidden, categories ( name )')
+      .eq('store_id', storeId)
+      .or('is_sold_out.eq.true,is_hidden.eq.true')
+      .order('name')
+
+    setMenuRows((menus ?? []).map((m: any) => ({
+      id:           m.id,
+      name:         m.name,
+      price:        m.base_price ?? 0,
+      group:        m.categories?.name ?? '미분류',
+      soldOut:      m.is_sold_out ?? false,
+      soldOutUntil: m.sold_out_until ?? null,
+      hidden:       m.is_hidden ?? false,
+    })))
+
+    // 옵션 — option_items 는 store_id 가 없다. 옵션그룹을 거쳐야 매장이 정해진다.
+    const { data: groups } = await supabase
+      .from('option_groups')
+      .select('name, option_items ( id, name, extra_price, is_sold_out, sold_out_until, is_hidden )')
+      .eq('store_id', storeId)
+      .order('name')
+
+    const opts: Row[] = []
+    for (const g of (groups ?? []) as any[]) {
+      for (const it of (g.option_items ?? [])) {
+        if (!it.is_sold_out && !it.is_hidden) continue
+        opts.push({
+          id:           it.id,
+          name:         it.name,
+          price:        it.extra_price ?? 0,
+          group:        g.name,
+          soldOut:      it.is_sold_out ?? false,
+          soldOutUntil: it.sold_out_until ?? null,
+          hidden:       it.is_hidden ?? false,
+        })
+      }
+    }
+    setOptionRows(opts)
+    setLoading(false)
+  }
+
+  useEffect(() => { load() }, [storeId])
+
+  // 메뉴↔옵션을 오가면 고른 것을 비운다. 둘은 서로 다른 테이블이라, 남겨 두면
+  // 옵션 화면에서 '품절 해제'를 눌렀는데 메뉴가 풀리는 꼴이 된다.
+  useEffect(() => { setChecked(new Set()) }, [kind])
+
+  const rows = kind === 'menu' ? menuRows : optionRows
+
+  const shown = useMemo(() => {
+    const q = normSearch(search)
+    return rows.filter(r => {
+      if (!(showSoldOut && r.soldOut) && !(showHidden && r.hidden)) return false
+      if (q && !normSearch(r.name).includes(q) && !normSearch(r.group).includes(q)) return false
+      return true
+    })
+  }, [rows, search, showSoldOut, showHidden])
+
+  /** 그룹(분류·옵션그룹)으로 묶어 보여준다 — 어디에 걸린 품절인지가 이름만큼 중요하다 */
+  const groups = useMemo(() => {
+    const map = new Map<string, Row[]>()
+    for (const r of shown) {
+      if (!map.has(r.group)) map.set(r.group, [])
+      map.get(r.group)!.push(r)
+    }
+    return [...map.entries()].map(([name, items]) => ({ name, items }))
+  }, [shown])
+
+  const visibleIds = shown.map(r => r.id)
+
+  async function act(action: BulkAction) {
+    const ids = [...checked]
+    if (ids.length === 0) return
+    const table = kind === 'menu' ? 'menus' : 'option_items'
+    await Promise.all(ids.map(id => supabase.from(table).update(bulkPatch(action)).eq('id', id)))
+    setChecked(new Set())
+    // 풀린 것은 이 화면의 대상이 아니게 되므로 **다시 읽어** 목록에서 빼낸다.
+    // 로컬에서 고쳐 끼우면 "방금 푼 메뉴가 아직 품절 목록에 있는" 상태가 된다.
+    await load()
+    flash(
+      action === 'unsoldOut'    ? `${ids.length}개를 판매중으로 바꿨어요`
+      : action === 'unhide'     ? `${ids.length}개의 숨김을 풀었어요`
+      : action === 'todaySoldOut' ? `${ids.length}개를 당일품절로 바꿨어요`
+      : action === 'soldOut'    ? `${ids.length}개를 품절로 바꿨어요`
+      :                           `${ids.length}개를 숨겼어요`
+    )
+  }
+
+  const picked      = rows.filter(r => checked.has(r.id))
+  const allHidden   = picked.length > 0 && picked.every(r => r.hidden)
+  const anySoldOut  = picked.some(r => r.soldOut)
+  const label       = kind === 'menu' ? '메뉴' : '옵션'
+
+  return (
+    <div className="relative bg-gray-100 flex-1 overflow-hidden min-h-0 flex flex-col">
+      {/* 상단 고정 — 검색 · 메뉴/옵션 · 상태 거르개 */}
+      <div className="flex-shrink-0 bg-gray-100" style={{ padding: '17px 26px 0' }}>
+        <div className="flex items-center gap-[10px] rounded-[16px] bg-[#FCFCFC] border border-[#E8E4E2]"
+             style={{ height: 40, paddingLeft: 14, paddingRight: 14, maxWidth: 420 }}>
+          <svg width="14" height="14" viewBox="0 0 22 22" fill="none" aria-hidden>
+            <circle cx="9" cy="9" r="7" stroke="#8C8379" strokeWidth="2" />
+            <path d="M14 14L19 19" stroke="#8C8379" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+          <input
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder={`${label}이름, 분류 검색`}
+            className="field-bare flex-1 min-w-0 outline-none text-[17px] text-ink placeholder:text-[#8C8379] bg-transparent"
+          />
+          {search && (
+            <button onClick={() => setSearch('')} className="pressable-soft text-[#ADADAD] hover:text-ink text-[15px]" aria-label="검색어 지우기">✕</button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-[20px]" style={{ marginTop: 14 }}>
+          {/* 메뉴 / 옵션 — 둘은 **다른 테이블**이라 한 목록에 섞지 않는다.
+              섞어 놓으면 '전체 선택' 후 누른 버튼이 어디에 가는지 알 수 없다. */}
+          <div className="flex items-center gap-[8px]">
+            {(['menu', 'option'] as Kind[]).map(k => (
+              <button
+                key={k}
+                onClick={() => setKind(k)}
+                className={`pressable-tab rounded-[18px] text-[17px] font-medium transition-colors ${
+                  kind === k ? 'bg-[#2C261F] text-[#FCFCFC]' : 'bg-[#FCFCFC] text-[#6A635E] border border-[#D7D7D7] hover:bg-[#F2F2F2]'
+                }`}
+                style={{ height: 36, paddingLeft: 20, paddingRight: 20 }}
+              >
+                {k === 'menu' ? '메뉴' : '옵션'}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-[16px]">
+            <label className="flex items-center gap-[8px] cursor-pointer">
+              <SelectBox state={showSoldOut ? 'all' : 'none'} onChange={() => setShowSoldOut(v => !v)} label="품절만 보기" />
+              <span className="text-[16px] text-[#6A635E] select-none">품절</span>
+            </label>
+            <label className="flex items-center gap-[8px] cursor-pointer">
+              <SelectBox state={showHidden ? 'all' : 'none'} onChange={() => setShowHidden(v => !v)} label="숨김만 보기" />
+              <span className="text-[16px] text-[#6A635E] select-none">숨김</span>
+            </label>
+          </div>
+        </div>
+
+        {/* 전체 선택 — 메뉴 화면 리스트형과 같은 자리·같은 모양 */}
+        {!loading && shown.length > 0 && (
+          <div className="flex items-center gap-[9px]" style={{ marginTop: 16, marginBottom: 6, paddingLeft: 12 }}>
+            <SelectBox
+              state={categoryState(checked, visibleIds)}
+              onChange={() => setChecked(prev => toggleCategory(prev, visibleIds))}
+              label={`보이는 ${label} ${visibleIds.length}개 전체 선택`}
+            />
+            <span className="text-[15px] text-[#6A635E] select-none">전체 선택</span>
+            <span className="text-[15px] text-[#ADADAD] select-none">· {shown.length}개</span>
+          </div>
+        )}
+      </div>
+
+      {/* 목록 */}
+      <div className="flex-1 min-h-0 overflow-y-auto" style={{ padding: '0 26px 90px' }}>
+        {loading ? (
+          <LoadingBlock />
+        ) : shown.length === 0 ? (
+          <div className="text-[17px] text-[#ADADAD]" style={{ paddingTop: 30 }}>
+            {normSearch(search)
+              ? `'${search.trim()}' 에 맞는 ${label}이 없어요`
+              : !showSoldOut && !showHidden
+                ? '품절·숨김 중 하나는 켜 두세요'
+                : `지금 품절·숨김된 ${label}이 없어요`}
+          </div>
+        ) : groups.map(g => {
+          const ids = g.items.map(r => r.id)
+          return (
+            <div key={g.name} style={{ marginTop: 18 }}>
+              <div className="flex items-center gap-[12px] px-[12px]" style={{ height: 40 }}>
+                <SelectBox
+                  state={categoryState(checked, ids)}
+                  onChange={() => setChecked(prev => toggleCategory(prev, ids))}
+                  label={`${g.name} ${ids.length}개 전체 선택`}
+                />
+                <span className="text-[17px] font-semibold text-ink">{g.name}</span>
+                <span className="text-[15px] text-[#ADADAD]">{g.items.length}개</span>
+              </div>
+              {g.items.map(r => {
+                const on    = checked.has(r.id)
+                const state = soldOutState(r.soldOut, r.soldOutUntil)
+                return (
+                  <Pressable
+                    key={r.id}
+                    onClick={() => setChecked(prev => toggleOne(prev, r.id))}
+                    onLongPress={() => setChecked(prev => toggleOne(prev, r.id))}
+                    className={`pressable-row flex items-center gap-[12px] px-[12px] border-b border-[#EDEBE9] cursor-pointer ${
+                      on ? 'bg-[#EFECEA]' : 'hover:bg-[#F7F6F5]'
+                    }`}
+                    style={{ height: 48 }}
+                  >
+                    <SelectBox
+                      state={on ? 'all' : 'none'}
+                      onChange={() => setChecked(prev => toggleOne(prev, r.id))}
+                      label={`${r.name} ${on ? '선택 해제' : '선택'}`}
+                    />
+                    <span className="flex-1 min-w-0 truncate text-[16px] text-ink">{r.name}</span>
+                    {/* 무엇 때문에 막혀 있는지 — 그걸 모르면 어느 버튼을 누를지 못 고른다 */}
+                    <div className="flex-shrink-0 flex items-center gap-[6px]">
+                      {state === 'today'     && <Badge tone="warn">당일품절</Badge>}
+                      {state === 'permanent' && <Badge tone="danger">품절</Badge>}
+                      {r.hidden              && <Badge tone="mute">숨김</Badge>}
+                    </div>
+                    <span className="flex-shrink-0 text-[15px] font-light text-[#6A635E]" style={{ width: 86, textAlign: 'right' }}>
+                      {won(r.price)}
+                    </span>
+                  </Pressable>
+                )
+              })}
+            </div>
+          )
+        })}
+      </div>
+
+      {/* 작업 바 — 메뉴 화면과 같은 자리(왼쪽 아래)·같은 박스 */}
+      {checked.size > 0 && (
+        <div className={`absolute bottom-6 z-30 flex items-center gap-3 ${TOAST_BOX} !py-[9px]`} style={{ left: 26 + 12 }}>
+          <span className="text-[13px] font-light text-white/70">{checked.size}개</span>
+          <div className="w-px h-5 bg-white/20" />
+          <BarButton onClick={() => act(allHidden ? 'unhide' : 'hide')} hover="#D1D5DB">
+            {allHidden ? '숨김 해제' : '숨김'}
+          </BarButton>
+          {anySoldOut && <div className="w-px h-5 bg-white/20" />}
+          {anySoldOut && (
+            <BarButton onClick={() => act('unsoldOut')} hover="#86EFAC">품절 해제</BarButton>
+          )}
+          <div className="w-px h-5 bg-white/20" />
+          <BarButton onClick={() => act('todaySoldOut')} hover="#FCD34D">당일품절</BarButton>
+          <div className="w-px h-5 bg-white/20" />
+          <BarButton onClick={() => act('soldOut')} hover="#FCA5A5">품절</BarButton>
+        </div>
+      )}
+
+      {toast && (
+        <div className={`absolute bottom-6 left-1/2 -translate-x-1/2 z-40 ${TOAST_BOX} text-[14px]`}>{toast}</div>
+      )}
+    </div>
+  )
+}
+
+function Badge({ tone, children }: { tone: 'warn' | 'danger' | 'mute'; children: React.ReactNode }) {
+  const c = tone === 'warn'   ? 'bg-[#FFF4D6] text-[#B45309]'
+          : tone === 'danger' ? 'bg-[#FFEFEF] text-[#C92A2A]'
+          :                     'bg-[#EDEBE9] text-[#6A635E]'
+  return <span className={`rounded-[6px] px-[8px] py-[3px] text-[13px] font-medium ${c}`}>{children}</span>
+}
+
+function BarButton({ onClick, hover, children }: { onClick: () => void; hover: string; children: React.ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      className="text-[13px] font-bold transition-colors"
+      style={{ color: 'white' }}
+      onMouseEnter={e => (e.currentTarget.style.color = hover)}
+      onMouseLeave={e => (e.currentTarget.style.color = 'white')}
+    >
+      {children}
+    </button>
+  )
+}

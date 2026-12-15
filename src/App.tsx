@@ -24,6 +24,7 @@ import Home       from './pages/Home'
 import Orders     from './pages/Orders'
 import Customers   from './pages/Customers'
 import Menus       from './pages/Menus'
+import SoldOutHidden from './pages/SoldOutHidden'
 import { UpgradeModal } from './pages/Sales'
 import Settings    from './pages/Settings'
 import StoreInfo   from './pages/StoreInfo'
@@ -59,7 +60,7 @@ const ORDER_SELECT = `
 
 // ── 앱 상태 ───────────────────────────────────────────────────────────────────
 type Phase = 'loading' | 'auth' | 'onboarding' | 'welcome' | 'main'
-type Tab   = 'home' | 'dashboard' | 'customers' | 'menus' | 'settings' | 'store-info' | 'customer-hub' | 'product-hub' | 'settings-hub' | 'sales-hub'
+type Tab   = 'home' | 'dashboard' | 'customers' | 'menus' | 'soldout' | 'settings' | 'store-info' | 'customer-hub' | 'product-hub' | 'settings-hub' | 'sales-hub'
 
 
 // ── 시 드래그 티커 ────────────────────────────────────────────────────────────
@@ -279,7 +280,10 @@ function DayRow({
 const TOP_TABS: { id: Tab; label: string }[] = [
   { id: 'home',      label: '홈' },
   { id: 'dashboard', label: '주문' },
-  { id: 'menus',     label: '메뉴' },
+  { id: 'menus',     label: '메뉴관리' },
+  // 품절·숨김은 메뉴관리 **바로 옆**이다. 둘 다 메뉴를 다루고, 아침에 '뭐가 막혀
+  // 있더라'를 보고 나서 메뉴판을 손보는 순서라 손이 왼쪽에서 오른쪽으로 흐른다.
+  { id: 'soldout',   label: '품절·숨김' },
   { id: 'customers', label: '고객' },
 ]
 
@@ -1181,6 +1185,7 @@ export default function App() {
     dashboard: <Orders initialTab="주문내역" />,
     customers: <Customers onOpenDetail={() => goToCustomerHub('detail')} />,
     menus:     <Menus />,
+    soldout:   <SoldOutHidden />,
     settings:  <Settings onOpenHours={() => { setHoursDraft({ ...operatingHours }); setBreakDraft({ ...breakTime }); setHoursOpen(true) }} onOpenProfile={openProfile} operatingHours={operatingHours} breakTime={breakTime} showToast={showToast} />,
     // Figma node 664:541 — 매장 설정 / 대표자 정보. 영업시간·주소는 Settings.tsx와 동일한
     // operatingHours/breakTime/useDeliveryInfo를 그대로 재사용(StoreInfo.tsx 참고).
