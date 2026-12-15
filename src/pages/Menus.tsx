@@ -224,6 +224,21 @@ export default function Menus() {
     setMenuLayout(v)
     try { localStorage.setItem(MENU_LAYOUT_KEY, v) } catch { /* 사생활 보호 모드 등 — 화면은 그대로 바뀐다 */ }
   }
+  /** 좌측 목록의 스크롤 컨테이너 — '맨 위로' 버튼이 여기를 되감는다 */
+  const leftScrollRef = useRef<HTMLDivElement>(null)
+  /**
+   * 맨 위로 버튼을 띄울까.
+   *
+   * 300px 은 QR웹(sallaria.web.app) 메뉴판과 같은 선이다. 두 화면이 같은 메뉴를
+   * 같은 식으로 훑는 곳이라 되감는 손도 같은 깊이에서 나와야 한다.
+   */
+  const [showScrollTop, setShowScrollTop] = useState(false)
+  // 보기 방식을 바꾸면 목록 높이가 통째로 달라진다(리스트 48 ↔ 카드 123). 스크롤이
+  // 저절로 위로 당겨져도 onScroll 은 안 오므로, 버튼만 혼자 떠 있게 된다.
+  useEffect(() => {
+    const el = leftScrollRef.current
+    setShowScrollTop(!!el && el.scrollTop > 300)
+  }, [menuViewMode, menuLayout])
   const [itemCountVisible, setItemCountVisible] = useState(true)
   const [categoryTextSize, setCategoryTextSize] = useState<'default' | 'large'>('default')
   const [menuEditMode,     setMenuEditMode]     = useState(false)
@@ -1412,7 +1427,29 @@ export default function Menus() {
 
               {/* 검색창/버튼 아래 — 이 영역만 스크롤. 맨 아래 메뉴/카테고리 박스가 화면 바닥에
                    바로 붙어 보이지 않도록 padding-bottom 확보 */}
-              <div className="absolute overflow-y-auto pb-[26px]" style={{ left: 0, top: 0, right: 0, bottom: 0 }}>
+              {/* 맨 위로 — 좌측 목록 전용. 스크롤 컨테이너 **바깥**에 두어야 같이 떠내려가지
+                  않는다. 박스형에서도 목록이 길어지면 똑같이 필요하므로 보기 방식은 안 가린다. */}
+              {showScrollTop && (
+                <button
+                  onClick={() => leftScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
+                  className="pressable absolute z-20 rounded-full bg-[#FCFCFC] border border-[#D7D7D7] shadow-[0px_2px_8px_0px_rgba(0,0,0,0.12)] flex items-center justify-center text-[#6A635E] hover:text-ink hover:bg-white transition-colors"
+                  style={{ right: GRID_PAD, bottom: 26, width: 44, height: 44 }}
+                  title="맨 위로"
+                  aria-label="맨 위로"
+                >
+                  <svg width="17" height="17" viewBox="0 0 18 18" fill="none" aria-hidden>
+                    <path d="M9 14.5V4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                    <path d="M3.8 9.2L9 4L14.2 9.2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </button>
+              )}
+
+              <div
+                ref={leftScrollRef}
+                onScroll={e => setShowScrollTop(e.currentTarget.scrollTop > 300)}
+                className="absolute overflow-y-auto pb-[26px]"
+                style={{ left: 0, top: 0, right: 0, bottom: 0 }}
+              >
 
               {/* 박스형 / 리스트형.
                   두 모드에서 **자리가 다르다** — 메뉴 보기는 분류 pill 띠 아래(= '펼치기'
@@ -1525,7 +1562,8 @@ export default function Menus() {
                         role="button"
                         tabIndex={0}
                         onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPreviewCatId(cat.id); setOptionPanelMenu(null) } }}
-                        className={`flex items-center gap-[12px] px-[12px] border-b border-[#EDEBE9] cursor-pointer transition-colors ${
+                        /* 메뉴 리스트 줄과 같은 이유로 pressable-row (index.css 주석 참고) */
+                        className={`pressable-row flex items-center gap-[12px] px-[12px] border-b border-[#EDEBE9] cursor-pointer ${
                           previewCatId === cat.id ? 'bg-[#E5E5E5]' : 'hover:bg-[#F7F6F5]'
                         }`}
                         style={{ height: CAT_ROW_H }}
@@ -1712,7 +1750,11 @@ export default function Menus() {
                                     else { openOptionPanel(menu); setRightTab('items') }
                                   }}
                                   onLongPress={() => pickMenu(menu.code)}
-                                  className={`flex items-center gap-[12px] px-[12px] border-b border-[#EDEBE9] cursor-pointer transition-colors ${
+                                  /* pressable-row 필수 — index.css 의 전역
+                                     `[role=button]:active { scale:.95 }` 가 가로로 긴 줄에
+                                     걸리면 좌우로 수십 px 씩 빨려 들어가 "꾹 눌러 안으로
+                                     들어가는" 것처럼 보인다. 행은 0.985 만 줄이고 회색을 깐다. */
+                                  className={`pressable-row flex items-center gap-[12px] px-[12px] border-b border-[#EDEBE9] cursor-pointer ${
                                     on ? 'bg-[#EFECEA]'
                                        : optionPanelMenu?.code === menu.code ? 'bg-[#E5E5E5]' : 'hover:bg-[#F7F6F5]'
                                   } ${!menu.active || menu.soldOut ? 'opacity-60' : ''}`}
