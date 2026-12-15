@@ -27,7 +27,9 @@ export default function SelectBox({ state, onChange, label }: Props) {
       onPointerDown={e => e.stopPropagation()}
       // 호버로 색을 바꾸지 않는다. 줄 전체가 이미 호버 배경을 깔기 때문에, 선택박스까지
       // 같이 변하면 "지금 체크된 건가" 를 매번 다시 보게 된다 — 체크 여부만 말해야 한다.
-      className={`flex-shrink-0 flex items-center justify-center rounded-[6px] border ${
+      // 모서리는 4px — 6px 은 22px 짜리 네모에서 한 변의 1/4 이라 둥글다 못해
+      // 알약처럼 읽혔다. 체크박스는 네모여야 "고르는 칸"으로 보인다.
+      className={`flex-shrink-0 flex items-center justify-center rounded-[4px] border ${
         on ? 'bg-[#2C261F] border-[#2C261F]' : 'bg-white border-[#D7D7D7]'
       }`}
       style={{ width: 22, height: 22 }}
