@@ -135,6 +135,7 @@ export default function Menus() {
    *
    * 분류가 많으면 이 띠가 네 줄, 다섯 줄로 늘어나면서 **메뉴 카드를 화면 밖으로 민다.**
    * 정작 자주 쓰는 건 위쪽 몇 개인데 전부가 자리를 먹는다.
+   * 그래서 기본은 **한 줄**이고, 두 줄이 넘어가면 펼치기 버튼이 나온다.
    *
    * ⚠️ 높이를 두 개로 나눠 쓴다. 접은 높이로 줄 수를 세면 '2줄이니 접을 필요 없음'
    *    → 펼침 → '5줄이니 접어야 함' → 접힘 … 으로 **무한히 깜빡인다.**
@@ -142,10 +143,21 @@ export default function Menus() {
    *      pillShownH   지금 실제로 차지하는 높이 (아래 그리드를 미는 값)
    */
   const PILL_H = 32, PILL_GAP = 6
-  /** 이 줄 수부터 접기 버튼이 나온다 */
-  const PILL_COLLAPSE_AT = 4
-  /** 접었을 때 남기는 줄 수 */
-  const PILL_COLLAPSED_ROWS = 2
+  /**
+   * 이 줄 수부터 접기 버튼이 나온다.
+   *
+   * 2 다 — 한 줄을 넘기는 순간부터 접을 수 있어야 한다. 4 로 두었더니 두세 줄짜리
+   * 매장(침산점이 그렇다)은 접을 길이 아예 없어서, 분류 띠가 늘 세 줄을 먹고
+   * 메뉴 카드가 그만큼 아래로 밀려 있었다.
+   */
+  const PILL_COLLAPSE_AT = 2
+  /**
+   * 접었을 때 남기는 줄 수.
+   *
+   * 한 줄. 두 줄을 남기면 '접었다'가 체감되지 않는데, 정작 자주 쓰는 분류는
+   * 맨 앞 몇 개라 한 줄로도 손이 닿는다. 나머지는 펼치기로 꺼낸다.
+   */
+  const PILL_COLLAPSED_ROWS = 1
   const [pillCollapsed, setPillCollapsed] = useState(true)
 
   /** 검색창과 버튼 줄 사이에 **반드시 남겨 두는 벽**. 좁혀도 둘이 안 닿는다 */
@@ -1649,7 +1661,7 @@ export default function Menus() {
                   {pillCanCollapse && (
                     <button
                       onClick={() => setPillCollapsed(v => !v)}
-                      title={pillCollapsed ? '분류 전부 보기' : '두 줄만 보기'}
+                      title={pillCollapsed ? '분류 전부 보기' : '한 줄만 보기'}
                       className="pressable-tab absolute right-0 flex items-center gap-[4px] h-[32px] pl-[22px] pr-[11px] rounded-[15px] text-[15px] text-[#6A635E] hover:text-ink"
                       style={{
                         top: (pillShownH - PILL_H),
