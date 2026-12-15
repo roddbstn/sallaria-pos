@@ -9,6 +9,7 @@ import SelectBox from '../components/ui/SelectBox'
 import Pressable from '../components/menu/Pressable'
 import { TOAST_BOX } from '../components/BottomToast'
 import LoadingBlock from '../components/ui/LoadingBlock'
+import SearchField from '../components/ui/SearchField'
 
 /**
  * 품절·숨김 화면.
@@ -160,22 +161,12 @@ export default function SoldOutHidden() {
     <div className="relative bg-gray-100 flex-1 overflow-hidden min-h-0 flex flex-col">
       {/* 상단 고정 — 검색 · 메뉴/옵션 · 상태 거르개 */}
       <div className="flex-shrink-0 bg-gray-100" style={{ padding: '17px 26px 0' }}>
-        <div className="flex items-center gap-[10px] rounded-[16px] bg-[#FCFCFC] border border-[#E8E4E2]"
-             style={{ height: 40, paddingLeft: 14, paddingRight: 14, maxWidth: 420 }}>
-          <svg width="14" height="14" viewBox="0 0 22 22" fill="none" aria-hidden>
-            <circle cx="9" cy="9" r="7" stroke="#8C8379" strokeWidth="2" />
-            <path d="M14 14L19 19" stroke="#8C8379" strokeWidth="2" strokeLinecap="round" />
-          </svg>
-          <input
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder={`${label}이름, 분류 검색`}
-            className="field-bare flex-1 min-w-0 outline-none text-[17px] text-ink placeholder:text-[#8C8379] bg-transparent"
-          />
-          {search && (
-            <button onClick={() => setSearch('')} className="pressable-soft text-[#ADADAD] hover:text-ink text-[15px]" aria-label="검색어 지우기">✕</button>
-          )}
-        </div>
+        <SearchField
+          value={search}
+          onChange={setSearch}
+          placeholder={`${label}이름, 분류 검색`}
+          style={{ maxWidth: 420 }}
+        />
 
         <div className="flex items-center gap-[20px]" style={{ marginTop: 14 }}>
           {/* 메뉴 / 옵션 — 둘은 **다른 테이블**이라 한 목록에 섞지 않는다.
@@ -237,14 +228,17 @@ export default function SoldOutHidden() {
           const ids = g.items.map(r => r.id)
           return (
             <div key={g.name} style={{ marginTop: 18 }}>
-              <div className="flex items-center gap-[12px] px-[12px]" style={{ height: 40 }}>
+              {/* 상위(분류·옵션그룹)와 하위(메뉴·옵션)를 가르는 굵은 막대.
+                  줄 사이 실선(1px)과 같은 굵기면 둘이 같은 층으로 읽힌다 —
+                  여기서 한 묶음이 끝나고 새로 시작한다는 걸 두께로 말한다. */}
+              <div className="bg-[#DDD8D4] rounded-full" style={{ height: 3, margin: '0 12px' }} />
+              <div className="flex items-center gap-[12px] px-[12px]" style={{ height: 42 }}>
                 <SelectBox
                   state={categoryState(checked, ids)}
                   onChange={() => setChecked(prev => toggleCategory(prev, ids))}
                   label={`${g.name} ${ids.length}개 전체 선택`}
                 />
                 <span className="text-[17px] font-semibold text-ink">{g.name}</span>
-                <span className="text-[15px] text-[#ADADAD]">{g.items.length}개</span>
               </div>
               {g.items.map(r => {
                 const on    = checked.has(r.id)
@@ -257,23 +251,27 @@ export default function SoldOutHidden() {
                     className={`pressable-row flex items-center gap-[12px] px-[12px] border-b border-[#EDEBE9] cursor-pointer ${
                       on ? 'bg-[#EFECEA]' : 'hover:bg-[#F7F6F5]'
                     }`}
-                    style={{ height: 48 }}
+                    style={{ height: 56 }}
                   >
                     <SelectBox
                       state={on ? 'all' : 'none'}
                       onChange={() => setChecked(prev => toggleOne(prev, r.id))}
                       label={`${r.name} ${on ? '선택 해제' : '선택'}`}
                     />
-                    <span className="flex-1 min-w-0 truncate text-[16px] text-ink">{r.name}</span>
+                    {/* 이름 아래 가격 — 둘은 한 덩어리다. 가격을 오른쪽 끝에 떼어 두면
+                        긴 이름일수록 눈이 가로로 멀리 건너가야 한다. */}
+                    <div className="flex-1 min-w-0">
+                      <div className="truncate text-[16px] text-ink leading-tight">{r.name}</div>
+                      <div className="text-[14px] font-light text-[#8C8379] leading-tight" style={{ marginTop: 2 }}>
+                        {won(r.price)}
+                      </div>
+                    </div>
                     {/* 무엇 때문에 막혀 있는지 — 그걸 모르면 어느 버튼을 누를지 못 고른다 */}
                     <div className="flex-shrink-0 flex items-center gap-[6px]">
                       {state === 'today'     && <Badge tone="warn">당일품절</Badge>}
                       {state === 'permanent' && <Badge tone="danger">품절</Badge>}
                       {r.hidden              && <Badge tone="mute">숨김</Badge>}
                     </div>
-                    <span className="flex-shrink-0 text-[15px] font-light text-[#6A635E]" style={{ width: 86, textAlign: 'right' }}>
-                      {won(r.price)}
-                    </span>
                   </Pressable>
                 )
               })}

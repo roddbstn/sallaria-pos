@@ -20,6 +20,7 @@ import { MenuLayoutToggle, LAYOUT_TOGGLE_BLOCK, type MenuLayout } from '../compo
 import { toggleOne, toggleCategory, categoryState } from '../lib/menu-selection'
 import Pressable from '../components/menu/Pressable'
 import SelectBox from '../components/ui/SelectBox'
+import SearchField from '../components/ui/SearchField'
 
 type MenuTab      = 'menu' | 'option' | 'category'
 import type { SoldOutState } from '../components/menu/menu-form-types'
@@ -1471,21 +1472,19 @@ export default function Menus() {
                   (둘 다 absolute 라 서로를 모른다). 이제 버튼 줄 폭을 재서
                   그 앞까지만 차지하고, 사이에 최소 20px 의 벽을 남긴다.
                   120 밑으로는 안 줄인다 — 돋보기와 글자 두어 자는 보여야 검색창으로 읽힌다. */}
-              <div
-                className="field-wrap absolute border border-[#ADADAD] rounded-[15px] bg-white flex items-center px-[13px] gap-[8px]"
+              <SearchField
+                value={search}
+                onChange={setSearch}
+                placeholder="메뉴이름, 카테고리 검색"
+                clearable={false}
+                className="absolute"
                 style={{
-                  left: 26, top: 17, height: 31, zIndex: 11,
+                  // 옆의 글자 버튼들(top 17 · height 31)과 **세로 가운데**를 맞춘다.
+                  // 검색창이 39 라 위로 4 올려야 둘의 중심이 같은 선에 선다.
+                  left: 26, top: 13, zIndex: 11,
                   width: Math.max(120, Math.min(250, gridAreaW - 26 - 17 - headerBtnsW - HEADER_GAP)),
                 }}
-              >
-                <svg width="14" height="14" viewBox="0 0 22 22" fill="none"><circle cx="9" cy="9" r="7" stroke="#8C8379" strokeWidth="2"/><path d="M14 14L19 19" stroke="#8C8379" strokeWidth="2" strokeLinecap="round"/></svg>
-                <input
-                  value={search}
-                  onChange={e => setSearch(e.target.value)}
-                  placeholder="메뉴이름, 카테고리 검색"
-                  className="field-bare flex-1 min-w-0 outline-none focus-visible:outline-none text-[17px] text-ink placeholder:text-[#8C8379] bg-transparent"
-                />
-              </div>
+              />
 
               {/* 카테고리 추가 / 메뉴 추가 — 현재 모드에 맞는 것만 노출 + "모드 변경"/화면편집. flex-gap으로 버튼 간 간격 항상 동일 — 편집모드일 땐 숨김 */}
               {/* 검색창(top 17 · height 31)과 **같은 띠**에 놓는다 — 같은 높이·세로

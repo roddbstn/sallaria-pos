@@ -39,6 +39,7 @@ import ConfirmDialog from '../components/ui/ConfirmDialog'
 import BottomToast from '../components/BottomToast'
 import { TABLE_HEAD_BASE } from '../components/ui/DataTable'
 import TimePopover, { timeLabel } from '../components/ui/TimePopover'
+import SearchField from '../components/ui/SearchField'
 
 const BASE_URL = 'https://sallaria.web.app'
 const SUNPOS_KAKAO_URL = 'https://sunpos-kakao.vercel.app'
@@ -1453,18 +1454,13 @@ export default function Customers({ onOpenDetail }: { onOpenDetail?: () => void 
                 돋보기는 flex-shrink-0, 입력칸은 flex-1 min-w-0 이라 줄어드는 몫은
                 전부 입력칸이 가져간다. */}
             <div className="flex-1 min-w-0 flex justify-center">
-              <div
-                className="field-wrap border border-[#ADADAD] rounded-[15px] bg-white flex items-center px-[13px] gap-[8px] min-w-0"
-                style={{ width: '100%', maxWidth: SEARCH_W, height: 31 }}
-              >
-                <svg className="flex-shrink-0" width="14" height="14" viewBox="0 0 22 22" fill="none"><circle cx="9" cy="9" r="7" stroke="#8C8379" strokeWidth="2"/><path d="M14 14L19 19" stroke="#8C8379" strokeWidth="2" strokeLinecap="round"/></svg>
-                <input
-                  value={search}
-                  onChange={e => setSearch(e.target.value)}
-                  placeholder="계정이름 또는 주문자이름"
-                  className="field-bare flex-1 min-w-0 outline-none focus-visible:outline-none text-[17px] text-ink placeholder:text-[#8C8379] bg-transparent"
-                />
-              </div>
+              <SearchField
+                value={search}
+                onChange={setSearch}
+                placeholder="계정이름 또는 주문자이름"
+                clearable={false}
+                style={{ width: '100%', maxWidth: SEARCH_W }}
+              />
             </div>
 
             {/* 편집 중일 때만 보이는 취소·완료 */}
