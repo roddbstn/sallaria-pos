@@ -232,6 +232,15 @@ export default function Menus() {
    * 분류를 고르면 우측 패널에 메뉴가 뜨지만 그건 **한 번에 한 분류**다.
    * 둘을 나란히 견주려면(어디에 넣을지 옮길지) 좌측에서 같이 펼쳐 보는 게 빠르다.
    */
+  /**
+   * 메뉴 보기 리스트형에서 **메뉴를 볼까 옵션을 볼까**.
+   *
+   * 옵션은 지금까지 메뉴 하나를 고른 뒤 우측 패널에서만 볼 수 있었다. 그런데
+   * 품절·숨김은 옵션 단위로도 걸린다("오늘 아보카도 빠짐") — 그걸 하려면 메뉴를
+   * 먼저 찾아 들어가야 했고, 같은 옵션이 여러 메뉴에 걸려 있으면 어디서 고쳐야
+   * 하는지도 애매했다. 옵션그룹을 바로 펼쳐 놓고 고르는 길을 둔다.
+   */
+  const [menuKind, setMenuKind] = useState<'menu' | 'option'>('menu')
   const [expandedCats, setExpandedCats] = useState<Set<string>>(() => {
     try {
       const raw = localStorage.getItem(MENU_EXPANDED_KEY)
@@ -262,8 +271,16 @@ export default function Menus() {
     setShowScrollTop(!!el && el.scrollTop > 300)
   }, [menuViewMode, menuLayout])
   const [itemCountVisible, setItemCountVisible] = useState(true)
+
   const [categoryTextSize, setCategoryTextSize] = useState<'default' | 'large'>('default')
   const [menuEditMode,     setMenuEditMode]     = useState(false)
+  /**
+   * 지금 **옵션**을 다루는 중인가.
+   *
+   * 작업 바(숨김·품절)가 menus 로 갈지 option_items 로 갈지를 이 하나가 정한다.
+   * 그래서 렌더 안쪽이 아니라 컴포넌트 수준에 둔다 — bulkAction 도 봐야 한다.
+   */
+  const optionView = menuViewMode === 'individual' && menuLayout === 'list' && menuKind === 'option' && !menuEditMode
   const [editOrder,        setEditOrder]        = useState<Category[]>([]) // 완료 누르기 전까지는 로컬 임시 순서
   /**
    * 카테고리 편집 되돌리기/다시실행.
@@ -1227,6 +1244,17 @@ export default function Menus() {
       : action === 'hide'         ? { is_hidden: true  }
       :                             { is_hidden: false }
 
+    // 옵션을 보고 있으면 **option_items** 로 간다. 같은 패치가 그대로 통한다
+    // (품절·숨김 컬럼 이름이 menus 와 같다 — lib/menu-bulk.ts 참고).
+    // ⚠️ option_items 는 그룹마다 따로 있는 행이라, 여기서 고치면 **그 그룹의 그 옵션**
+    //    하나만 바뀐다. 이름이 같은 다른 그룹의 옵션은 건드리지 않는다.
+    if (optionView) {
+      await Promise.all(codes.map(id => supabase.from('option_items').update(updates).eq('id', id)))
+      await fetchStoreGroups()
+      setChecked(new Set())
+      return
+    }
+
     // DB 업데이트 (개별)
     await Promise.all(codes.map(code =>
       supabase.from('menus').update(updates).eq('id', code)
@@ -1385,7 +1413,20 @@ export default function Menus() {
          * 검색·분류 pill 로 걸러 놓고 '전체 선택'을 누르면 보이지도 않는 메뉴까지
          * 딸려 들어가면 안 된다 — 그 상태로 숨김을 누르는 순간 되돌릴 방법이 없다.
          */
-        const visibleCodes = menuViewMode === 'individual'
+        /** 검색에 걸린 옵션그룹들. 그룹 이름·옵션 이름·연결된 메뉴 이름 아무거나 맞으면 남는다 */
+        const optionGroupsShown = optionView
+          ? storeGroups.filter(g => {
+              const q = normSearch(search)
+              if (!q) return true
+              return normSearch(g.name).includes(q)
+                || g.items.some(it => normSearch(it.name).includes(q))
+                || g.usedBy.some(n => normSearch(n).includes(q))
+            })
+          : []
+
+        const visibleCodes = optionView
+          ? optionGroupsShown.flatMap(g => g.items.map(it => it.id))
+          : menuViewMode === 'individual'
           ? individualGroups.flatMap(g => g.items.map(m => m.code))
           : listForLeft.flatMap(c => codesOf(c.id))
 
@@ -1510,8 +1551,35 @@ export default function Menus() {
                 <>
                   {/* 전체 선택 — 표의 왼쪽 위. 줄의 선택박스와 **같은 세로선**에 선다
                       (GRID_PAD + 줄 안쪽 패딩 12). 눈이 체크박스 기둥을 따라 내려간다. */}
+                  {/* 메뉴 / 옵션 — 품절·숨김 화면과 같은 모양·같은 뜻.
+                      메뉴 보기 리스트형에만 둔다. 박스형은 카드 안에 옵션을 늘어놓을
+                      자리가 없고, 카테고리 보기는 분류가 주인이라 옵션이 낄 자리가 아니다. */}
+                  {menuViewMode === 'individual' && menuLayout === 'list' && (
+                    <div className="absolute flex items-center gap-[6px]" style={{ left: GRID_PAD + 12, top: topBandTop + 2 }}>
+                      {(['menu', 'option'] as const).map(k => (
+                        <button
+                          key={k}
+                          onClick={() => { setMenuKind(k); setChecked(new Set()) }}
+                          className={`pressable-tab rounded-[15px] text-[15px] font-medium transition-colors ${
+                            menuKind === k ? 'bg-[#2C261F] text-[#FCFCFC]' : 'bg-[#FCFCFC] text-[#6A635E] border border-[#D7D7D7] hover:bg-[#F2F2F2]'
+                          }`}
+                          style={{ height: 30, paddingLeft: 15, paddingRight: 15 }}
+                        >
+                          {k === 'menu' ? '메뉴' : '옵션'}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
                   {showSelectAll && (
-                    <div className="absolute flex items-center gap-[9px]" style={{ left: GRID_PAD + 12, top: topBandTop + 6 }}>
+                    <div
+                      className="absolute flex items-center gap-[9px]"
+                      style={{
+                        // 메뉴/옵션 pill 이 왼쪽에 서면 그 오른쪽으로 비켜 선다
+                        left: GRID_PAD + 12 + (menuViewMode === 'individual' && menuLayout === 'list' ? 150 : 0),
+                        top: topBandTop + 6,
+                      }}
+                    >
                       <SelectBox
                         state={categoryState(checked, visibleCodes)}
                         onChange={() => setChecked(prev => toggleCategory(prev, visibleCodes))}
@@ -1839,7 +1907,82 @@ export default function Menus() {
                    카드 상단에 absolute 고정이라 안 밀림), 같은 행의 다른 카드들은 Grid의 기본
                    align-items:stretch로 자동으로 같은 높이를 공유해서 이미지 줄이 서로 어긋나지
                    않는다. 다음 행은 그 행의 최대 높이만큼만 간격이 벌어지고 내려감. */}
-              {menuViewMode === 'individual' && !menuEditMode && (
+              {/* 옵션 보기 — 옵션그룹마다 '연결된 메뉴'를 보여 주고 그 아래 옵션을 한 줄씩.
+                  ⚠️ 옵션은 **그룹마다 따로 있는 행**이다(option_items). A그룹의 '시그니처'와
+                     B그룹의 '시그니처'는 이름만 같고 서로 다른 행이라, 여기서 하나를 품절해도
+                     다른 그룹의 같은 이름짜리는 그대로다. 그게 맞는 동작이다. */}
+              {optionView && (
+                <div style={{ paddingTop: INDIV_FIRST_TOP + pillShownH + TOP_BLOCK, paddingLeft: GRID_PAD, paddingRight: GRID_PAD }}>
+                  {optionGroupsShown.length === 0 ? (
+                    <div className="text-[17px] text-[#ADADAD]">
+                      {searching ? `'${search.trim()}' 에 맞는 옵션이 없어요` : '아직 등록된 옵션그룹이 없습니다.'}
+                    </div>
+                  ) : optionGroupsShown.map((g, gi) => {
+                    const ids = g.items.map(it => it.id)
+                    return (
+                      <div key={g.id} style={{ marginTop: gi > 0 ? INDIV_GROUP_GAP : 0 }}>
+                        <div className="flex items-center gap-[12px] px-[12px]" style={{ height: 40 }}>
+                          <SelectBox
+                            state={categoryState(checked, ids)}
+                            onChange={() => setChecked(prev => toggleCategory(prev, ids))}
+                            label={`${g.name} 옵션 ${ids.length}개 전체 선택`}
+                          />
+                          <span className="text-[18px] font-semibold text-ink">{g.name}</span>
+                          <span className="text-[15px] text-[#ADADAD]">{g.items.length}개</span>
+                        </div>
+
+                        {/* 연결된 메뉴 — 이 그룹을 건드리면 어디까지 번지는지 먼저 말한다.
+                            옵션 하나를 품절하면 이 메뉴들에서 다 같이 빠진다. */}
+                        <div className="rounded-[8px] bg-[#F2F0EE] text-[15px] leading-relaxed"
+                             style={{ margin: '0 12px 8px', padding: '9px 12px' }}>
+                          <span className="font-medium text-[#6A635E]">연결된 메뉴</span>
+                          <span className="text-[#6A635E]">{'  '}</span>
+                          <span className="text-ink">
+                            {g.usedBy.length > 0 ? g.usedBy.join(', ') : '아직 없음'}
+                          </span>
+                        </div>
+
+                        {g.items.length === 0 ? (
+                          <div className="text-[15px] text-[#ADADAD] px-[12px]" style={{ paddingBottom: 11 }}>
+                            이 그룹에는 옵션이 없어요
+                          </div>
+                        ) : g.items.map(it => {
+                          const on = checked.has(it.id)
+                          const st = getSoldOutState(it.soldOut, it.soldOutUntil)
+                          return (
+                            <Pressable
+                              key={it.id}
+                              onClick={() => pickMenu(it.id)}
+                              onLongPress={() => pickMenu(it.id)}
+                              className={`pressable-row flex items-center gap-[12px] px-[12px] border-b border-[#EDEBE9] cursor-pointer ${
+                                on ? 'bg-[#EFECEA]' : 'hover:bg-[#F7F6F5]'
+                              } ${it.soldOut || it.hidden ? 'opacity-60' : ''}`}
+                              style={{ height: CAT_ROW_H }}
+                            >
+                              <SelectBox
+                                state={on ? 'all' : 'none'}
+                                onChange={() => pickMenu(it.id)}
+                                label={`${g.name} ${it.name} ${on ? '선택 해제' : '선택'}`}
+                              />
+                              <span className="flex-1 min-w-0 truncate text-[15px] font-semibold text-ink">{it.name}</span>
+                              <div className="flex-shrink-0 flex items-center gap-[6px]">
+                                {st === 'today'     && <OptBadge tone="warn">당일품절</OptBadge>}
+                                {st === 'permanent' && <OptBadge tone="danger">품절</OptBadge>}
+                                {it.hidden          && <OptBadge tone="mute">숨김</OptBadge>}
+                              </div>
+                              <span className="flex-shrink-0 text-[15px] font-light text-[#6A635E]" style={{ width: 78, textAlign: 'right' }}>
+                                {it.extra > 0 ? `+${won(it.extra)}` : '-'}
+                              </span>
+                            </Pressable>
+                          )
+                        })}
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+
+              {menuViewMode === 'individual' && !menuEditMode && !optionView && (
                 individualGroups.length === 0 ? (
                   // 비어 있는 이유가 셋이라 말을 갈라 둔다. 하나로 뭉뚱그리면
                   // 분류를 골라서 빈 건데 '등록된 메뉴가 없다'고 해서 다 지운 줄 안다.
@@ -3275,12 +3418,17 @@ export default function Menus() {
 
       {/* 플로팅 일괄 액션바 */}
       {tab === 'menu' && checked.size > 0 && (() => {
-        const checkedMenus = menus.filter(m => checked.has(m.code))
-        const states       = checkedMenus.map(m => getSoldOutState(m.soldOut, m.soldOutUntil ?? null))
+        // 옵션 보기에서는 고른 것이 메뉴가 아니라 **옵션 항목**이다.
+        // 숨김 여부도 반대로 읽는다 — 메뉴는 active(=보임), 옵션은 hidden(=숨김).
+        const checkedOpts  = optionView ? storeGroups.flatMap(g => g.items).filter(it => checked.has(it.id)) : []
+        const checkedMenus = optionView ? [] : menus.filter(m => checked.has(m.code))
+        const states       = optionView
+          ? checkedOpts.map(it => getSoldOutState(it.soldOut, it.soldOutUntil ?? null))
+          : checkedMenus.map(m => getSoldOutState(m.soldOut, m.soldOutUntil ?? null))
         const allActive    = states.every(s => s === 'active')
         const allToday     = states.every(s => s === 'today')
         const allPermanent = states.every(s => s === 'permanent')
-        const allHidden    = checkedMenus.every(m => !m.active)
+        const allHidden    = optionView ? checkedOpts.every(it => it.hidden) : checkedMenus.every(m => !m.active)
         return (
           /* 하단 **왼쪽** 작업 바.
              가운데에 두면 우측 패널 위에 걸쳐서, 왼쪽 목록에서 고르는 동안 손과 눈이
@@ -3990,4 +4138,12 @@ function OptionGroupPanel({
       </div>
     </div>
   )
+}
+
+/** 옵션 줄의 상태 뱃지 — 품절·숨김 화면(SoldOutHidden)의 Badge 와 같은 색 */
+function OptBadge({ tone, children }: { tone: 'warn' | 'danger' | 'mute'; children: React.ReactNode }) {
+  const c = tone === 'warn'   ? 'bg-[#FFF4D6] text-[#B45309]'
+          : tone === 'danger' ? 'bg-[#FFEFEF] text-[#C92A2A]'
+          :                     'bg-[#EDEBE9] text-[#6A635E]'
+  return <span className={`rounded-[6px] px-[8px] py-[3px] text-[13px] font-medium ${c}`}>{children}</span>
 }

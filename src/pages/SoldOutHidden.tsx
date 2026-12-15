@@ -290,14 +290,16 @@ export default function SoldOutHidden() {
           <BarButton onClick={() => act(allHidden ? 'unhide' : 'hide')} hover="#D1D5DB">
             {allHidden ? '숨김 해제' : '숨김'}
           </BarButton>
+          <div className="w-px h-5 bg-white/20" />
+          {/* 숨김과 품절 **사이**에 당일품절. 품절에는 '오늘만'과 '계속' 두 갈래가 있는데
+              둘이 떨어져 있으면 지금 누르려는 게 어느 쪽인지 매번 다시 읽게 된다. */}
+          <BarButton onClick={() => act('todaySoldOut')} hover="#FCD34D">당일품절</BarButton>
+          <div className="w-px h-5 bg-white/20" />
+          <BarButton onClick={() => act('soldOut')} hover="#FCA5A5">품절</BarButton>
           {anySoldOut && <div className="w-px h-5 bg-white/20" />}
           {anySoldOut && (
             <BarButton onClick={() => act('unsoldOut')} hover="#86EFAC">품절 해제</BarButton>
           )}
-          <div className="w-px h-5 bg-white/20" />
-          <BarButton onClick={() => act('todaySoldOut')} hover="#FCD34D">당일품절</BarButton>
-          <div className="w-px h-5 bg-white/20" />
-          <BarButton onClick={() => act('soldOut')} hover="#FCA5A5">품절</BarButton>
         </div>
       )}
 
