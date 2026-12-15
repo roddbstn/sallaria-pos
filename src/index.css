@@ -504,6 +504,17 @@ button:not(:disabled):active,
   background-color: #F2F2F2;
 }
 
+/* 메뉴·카테고리 **카드**.
+   전역 0.95 는 손가락만 한 버튼 기준이다. 카드는 한 변이 130~190px 이라 같은 비율로
+   줄면 모서리가 5px 넘게 빨려 들어가, 누를 때마다 "안으로 쑥 들어가는" 것처럼 보인다.
+   행(.pressable-row, 0.985)만큼 얌전하면 카드에서는 눌린 줄도 모른다 — 그 사이다. */
+.pressable-card {
+  transition: scale 90ms ease-out, background-color 90ms ease-out;
+}
+.pressable-card:active:not(:disabled) {
+  scale: 0.97;
+}
+
 /* 행 안에 들어가는 **가로로 긴 인라인 버튼**(표의 이름 칸 등).
    .pressable-row 를 그대로 쓰면 눌린 동안 #F2F2F2 가 깔려서, 배경이 없던 글자 버튼
    자리에만 회색 막대가 생긴다. 줄어드는 느낌만 가져오고 배경은 행에 맡긴다. */

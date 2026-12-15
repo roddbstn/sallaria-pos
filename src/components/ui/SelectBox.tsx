@@ -25,8 +25,10 @@ export default function SelectBox({ state, onChange, label }: Props) {
       // 줄 전체 클릭(상세 열기)과 **겹치면 안 된다** — 여기서 멈춘다
       onClick={e => { e.stopPropagation(); onChange() }}
       onPointerDown={e => e.stopPropagation()}
-      className={`flex-shrink-0 flex items-center justify-center rounded-[6px] border transition-colors ${
-        on ? 'bg-[#2C261F] border-[#2C261F]' : 'bg-white border-[#D7D7D7] hover:border-[#9A938D]'
+      // 호버로 색을 바꾸지 않는다. 줄 전체가 이미 호버 배경을 깔기 때문에, 선택박스까지
+      // 같이 변하면 "지금 체크된 건가" 를 매번 다시 보게 된다 — 체크 여부만 말해야 한다.
+      className={`flex-shrink-0 flex items-center justify-center rounded-[6px] border ${
+        on ? 'bg-[#2C261F] border-[#2C261F]' : 'bg-white border-[#D7D7D7]'
       }`}
       style={{ width: 22, height: 22 }}
     >

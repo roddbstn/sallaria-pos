@@ -9,7 +9,7 @@ import { supabase } from '../lib/supabase'
 import { useStore } from '../lib/store-context'
 import { mapMenuRow } from '../lib/mappers'
 import rotateIcon from '../assets/icons/rotate.svg'
-import BottomToast from '../components/BottomToast'
+import BottomToast, { TOAST_BOX } from '../components/BottomToast'
 import MenuFormModal from '../components/menu/MenuFormModal'
 import OptionGroupAddModal from '../components/menu/OptionGroupAddModal'
 import { useMenuForm } from '../components/menu/use-menu-form'
@@ -44,6 +44,8 @@ const MENU_MODE_KEY = 'sallaria_pos_menu_view_mode'
  * 컬럼을 늘리지 않아 운영 DB 도 안 건드린다.
  */
 const MENU_LAYOUT_KEY = 'sallaria_pos_menu_layout'
+/** 펼쳐 둔 분류 — 보기 방식과 같은 이유로 이 PC 에만 둔다 */
+const MENU_EXPANDED_KEY = 'sallaria_pos_menu_expanded_cats'
 
 // ── 품절 상태 헬퍼 ────────────────────────────────────────────────────────────
 function getSoldOutState(soldOut: boolean, soldOutUntil: string | null | undefined): SoldOutState {
@@ -230,7 +232,20 @@ export default function Menus() {
    * 분류를 고르면 우측 패널에 메뉴가 뜨지만 그건 **한 번에 한 분류**다.
    * 둘을 나란히 견주려면(어디에 넣을지 옮길지) 좌측에서 같이 펼쳐 보는 게 빠르다.
    */
-  const [expandedCats, setExpandedCats] = useState<Set<string>>(new Set())
+  const [expandedCats, setExpandedCats] = useState<Set<string>>(() => {
+    try {
+      const raw = localStorage.getItem(MENU_EXPANDED_KEY)
+      return new Set(raw ? (JSON.parse(raw) as string[]) : [])
+    } catch { return new Set() }
+  })
+  // 펼쳐 둔 분류는 기억한다 — 늘 보는 분류가 정해져 있어서, 화면에 올 때마다 다시
+  // 펼치게 하면 같은 손짓을 매번 반복한다.
+  // ⚠️ **고른 분류(previewCatId)는 기억하지 않는다.** 그건 "지금 뭘 보는 중인가" 라
+  //    다음에 왔을 때도 같으리라는 보장이 없다. 여기선 아무것도 안 하는 게 맞고,
+  //    화면을 나가면 컴포넌트가 통째로 내려가므로(App.tsx `{PAGE[tab]}`) 저절로 풀린다.
+  useEffect(() => {
+    try { localStorage.setItem(MENU_EXPANDED_KEY, JSON.stringify([...expandedCats])) } catch { /* 무시 */ }
+  }, [expandedCats])
   /** 좌측 목록의 스크롤 컨테이너 — '맨 위로' 버튼이 여기를 되감는다 */
   const leftScrollRef = useRef<HTMLDivElement>(null)
   /**
@@ -1463,7 +1478,7 @@ export default function Menus() {
                    바로 붙어 보이지 않도록 padding-bottom 확보 */}
               {/* 맨 위로 — 좌측 목록 전용. 스크롤 컨테이너 **바깥**에 두어야 같이 떠내려가지
                   않는다. 박스형에서도 목록이 길어지면 똑같이 필요하므로 보기 방식은 안 가린다. */}
-              {showScrollTop && (
+              {showScrollTop && menuLayout === 'list' && (
                 <button
                   onClick={() => leftScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
                   className="pressable absolute z-20 rounded-full bg-[#FCFCFC] border border-[#D7D7D7] shadow-[0px_2px_8px_0px_rgba(0,0,0,0.12)] flex items-center justify-center text-[#6A635E] hover:text-ink hover:bg-white transition-colors"
@@ -1716,7 +1731,7 @@ export default function Menus() {
                     <button
                       key={cat.id}
                       onClick={() => { setPreviewCatId(cat.id); setOptionPanelMenu(null) }}
-                      className={`absolute rounded-[13px] shadow-[0px_1px_8.3px_1px_rgba(0,0,0,0.1)] text-left transition-colors ${
+                      className={`pressable-card absolute rounded-[13px] shadow-[0px_1px_8.3px_1px_rgba(0,0,0,0.1)] text-left ${
                         previewCatId === cat.id ? 'bg-[#E5E5E5]' : 'bg-[#FCFCFC]'
                       }`}
                       style={{ left: GRID_PAD + col * COL_STEP, top: 62 + 12 + TOP_BLOCK + row * 123, width: CARD_W, height: 117 }}
@@ -1897,7 +1912,7 @@ export default function Menus() {
                                 else { openOptionPanel(menu); setRightTab('items') }
                               }}
                               onLongPress={() => pickMenu(menu.code)}
-                              className={`relative flex flex-col rounded-[10px] shadow-[0px_1px_8.3px_1px_rgba(0,0,0,0.1)] text-left transition-colors p-[10px] cursor-pointer ${
+                              className={`pressable-card relative flex flex-col rounded-[10px] shadow-[0px_1px_8.3px_1px_rgba(0,0,0,0.1)] text-left p-[10px] cursor-pointer ${
                                 on ? 'bg-[#EFECEA] ring-2 ring-[#2C261F]'
                                    : optionPanelMenu?.code === menu.code ? 'bg-[#E5E5E5]' : 'bg-[#FCFCFC]'
                               } ${!menu.active || menu.soldOut ? 'opacity-60' : ''}`}
@@ -2351,7 +2366,7 @@ export default function Menus() {
                               key={menu.code}
                               onClick={() => { if (picking) pickMenu(menu.code); else openMenuFormEdit(menu) }}
                               onLongPress={() => pickMenu(menu.code)}
-                              className={`text-left cursor-pointer ${!menu.active || menu.soldOut ? 'opacity-60' : ''}`}
+                              className={`pressable-card text-left cursor-pointer ${!menu.active || menu.soldOut ? 'opacity-60' : ''}`}
                             >
                               {/* 고른 표시는 **사진 안**에서 한다.
                                   테두리는 카드 바깥에 1~2px 선을 하나 더 그을 뿐이라, 사진이
@@ -3272,46 +3287,55 @@ export default function Menus() {
              화면을 가로지른다. 왼쪽 끝은 줄의 선택박스와 **같은 세로선**에 맞춘다
              (GRID_PAD 26 + 줄 안쪽 패딩 12 = 38) — 체크를 누르던 자리 바로 아래다.
 
-             흰 바탕이라 토스트(TOAST_BOX, #414141)와 박스를 공유하지 않는다.
-             토스트는 "방금 일어난 일"을 알리고 사라지지만 이건 **고르는 동안 계속
-             떠 있는 작업 바**다. 같은 검정이면 둘이 같은 종류로 읽힌다. */
+             박스 값은 토스트와 공유한다(TOAST_BOX). 흰 바탕으로 바꿔 봤는데, 목록이
+             흰 카드·흰 줄이라 바가 배경에 묻혀 "떠 있는 것"으로 안 읽혔다.
+
+             닫는 ✕ 는 없다 — 체크를 전부 풀면 바도 같이 사라진다. 끄는 길이 둘이면
+             어느 쪽이 '선택 취소' 인지 매번 고르게 된다. */
           <div
-            className="absolute bottom-6 z-30 flex items-center gap-3 rounded-[10px] bg-[#FCFCFC] border border-[#D7D7D7] px-[20px] py-[9px] shadow-[0_4px_16px_rgba(0,0,0,0.16)]"
+            className={`absolute bottom-6 z-30 flex items-center gap-3 ${TOAST_BOX} !py-[9px]`}
             style={{ left: GRID_PAD + 12 }}
           >
-            <span className="text-[13px] font-semibold text-[#6A635E]">{checked.size}개</span>
-            <div className="w-px h-5 bg-[#E0DCDA]" />
+            <span className="text-[13px] font-light text-white/70">{checked.size}개</span>
+            <div className="w-px h-5 bg-white/20" />
             {/* 숨김이 맨 왼쪽 — 하루 중 제일 자주 누르는 버튼이라 손이 먼저 닿는 자리에 둔다 */}
             <button onClick={() => bulkAction(allHidden ? 'unhide' : 'hide')}
-              className="text-[13px] font-bold text-ink hover:text-[#6A635E] transition-colors">
+              className="text-[13px] font-bold transition-colors"
+              style={{ color: 'white' }}
+              onMouseEnter={e => (e.currentTarget.style.color = '#D1D5DB')}
+              onMouseLeave={e => (e.currentTarget.style.color = 'white')}>
               {allHidden ? '숨김 해제' : '숨김'}
             </button>
-            {!allToday && <div className="w-px h-5 bg-[#E0DCDA]" />}
+            {!allToday && <div className="w-px h-5 bg-white/20" />}
             {!allToday && (
               <button onClick={() => bulkAction('todaySoldOut')}
-                className="text-[13px] font-bold text-ink hover:text-[#B45309] transition-colors">
+                className="text-[13px] font-bold transition-colors"
+                style={{ color: 'white' }}
+                onMouseEnter={e => (e.currentTarget.style.color = '#FCD34D')}
+                onMouseLeave={e => (e.currentTarget.style.color = 'white')}>
                 당일품절
               </button>
             )}
-            {!allPermanent && <div className="w-px h-5 bg-[#E0DCDA]" />}
+            {!allPermanent && <div className="w-px h-5 bg-white/20" />}
             {!allPermanent && (
               <button onClick={() => bulkAction('soldOut')}
-                className="text-[13px] font-bold text-ink hover:text-[#C92A2A] transition-colors">
+                className="text-[13px] font-bold transition-colors"
+                style={{ color: 'white' }}
+                onMouseEnter={e => (e.currentTarget.style.color = '#FCA5A5')}
+                onMouseLeave={e => (e.currentTarget.style.color = 'white')}>
                 품절
               </button>
             )}
-            {!allActive && <div className="w-px h-5 bg-[#E0DCDA]" />}
+            {!allActive && <div className="w-px h-5 bg-white/20" />}
             {!allActive && (
               <button onClick={() => bulkAction('unsoldOut')}
-                className="text-[13px] font-bold text-ink hover:text-[#047857] transition-colors">
+                className="text-[13px] font-bold transition-colors"
+                style={{ color: 'white' }}
+                onMouseEnter={e => (e.currentTarget.style.color = '#86EFAC')}
+                onMouseLeave={e => (e.currentTarget.style.color = 'white')}>
                 판매중으로
               </button>
             )}
-            <button onClick={() => setChecked(new Set())}
-              className="pressable-soft text-[#ADADAD] hover:text-ink text-[18px] ml-1 leading-none"
-              title="선택 해제" aria-label="선택 해제">
-              ✕
-            </button>
           </div>
         )
       })()}
