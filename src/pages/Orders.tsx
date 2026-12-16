@@ -1146,7 +1146,16 @@ export default function Orders({ initialTab = '주문내역' }: { initialTab?: O
                     </span>
                   </div>
                 )}
-                <Row label="이용방법"  value={selected.method === '배달' ? '배달 (+3,500원)' : selected.method} />
+                {/* 배달료는 **상수가 아니다** — 매장 기본팁 + 거리 할증이고, 주문 시점에
+                    DB(calculate_delivery_fee)가 확정해 orders.delivery_fee 에 넣는다.
+                    여기 3,500 이 박혀 있어서 할증이 붙은 주문도 늘 +3,500 으로 보였다.
+                    영수증은 이미 같은 이유로 고쳤었다(lib/ipc.ts orderToPayload 주석). */}
+                <Row
+                  label="이용방법"
+                  value={selected.method === '배달'
+                    ? `배달 (+${won(selected.deliveryFee ?? 0)})`
+                    : selected.method}
+                />
                 <Row label="주문일시"  value={formatDate(selected.createdAt)} />
                 {selected.remarks && (() => {
                   const { deliveryAddress, deliveryDetail, deliveryNote, customerNote } = parseNote(selected.remarks)

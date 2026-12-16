@@ -5,6 +5,7 @@ import CopyButton from '../ui/CopyButton'
 import { isKnownCancelReason } from '../../lib/cancel-reason'
 import { pickupClock, pickupLabel } from '../../lib/pickup-time'
 import type { Order } from '../../lib/mock-data'
+import { splitDeliveryFee } from '../../lib/delivery-fee'
 
 // 홈 우측의 주문 상세.
 //
@@ -32,9 +33,11 @@ function isPriceOption(name: string): boolean {
 }
 
 export default function HomeOrderDetail({
-  order, onNotify, notified, onComplete, onCancel, onReprint, busy,
+  order, onNotify, notified, onComplete, onCancel, onReprint, busy, deliveryBaseFee,
 }: {
   order:      Order
+  /** 매장이 정해 둔 기본 배달팁 — 배달료를 기본/할증으로 가르는 데 쓴다. 모르면 null */
+  deliveryBaseFee?: number | null
   /** 준비 알림 — 손님에게만 알린다. 주문은 목록에 남는다 */
   onNotify:   () => void
   /** 이 세션에서 이미 알림을 보냈나 */
@@ -47,6 +50,7 @@ export default function HomeOrderDetail({
   const qty  = order.items.reduce((s, it) => s + it.qty, 0)
   const note = parseNote(order.remarks)
   const isDelivery = order.method === '배달'
+  const feeSplit   = splitDeliveryFee(order.deliveryFee, deliveryBaseFee)
   const isCancelled = order.status === '취소'
   /**
    * 취소 사유.
@@ -168,14 +172,37 @@ export default function HomeOrderDetail({
           )
         })}
 
-        {/* 배달료는 메뉴가 아니라 별도 줄 — 영수증과 같은 규칙 */}
+        {/* 배달료는 메뉴가 아니라 별도 줄 — 영수증과 같은 규칙.
+            합계 아래에 **기본 / 할증**을 한 단 들여써서 붙인다. 9,200원만 보면
+            "왜 이렇게 비싸냐"가 되고, 4,000 + 5,200 으로 갈라 놓으면 거리 때문이라는
+            게 설명 없이 읽힌다. 할증이 0 이면 가를 게 없어서 합계만 둔다. */}
         {isDelivery && (order.deliveryFee ?? 0) > 0 && (
-          <div className="flex items-center py-[12px] border-b border-[#E5E5E5]">
-            <span className="flex-1 text-[19px] font-normal text-[#787878]">배달료</span>
-            <span className="w-[64px]" />
-            <span className="w-[100px] text-right text-[19px] font-normal text-[#787878] tabular-nums">
-              {won(order.deliveryFee ?? 0)}
-            </span>
+          <div className="py-[12px] border-b border-[#E5E5E5]">
+            <div className="flex items-center">
+              <span className="flex-1 text-[19px] font-normal text-[#787878]">배달료</span>
+              <span className="w-[64px]" />
+              <span className="w-[100px] text-right text-[19px] font-normal text-[#787878] tabular-nums">
+                {won(order.deliveryFee ?? 0)}
+              </span>
+            </div>
+            {feeSplit && feeSplit.surcharge > 0 && (
+              <>
+                <div className="flex items-center mt-[6px]">
+                  <span className="flex-1 text-[17px] font-normal text-[#ADADAD] pl-[14px]">기본 배달료</span>
+                  <span className="w-[64px]" />
+                  <span className="w-[100px] text-right text-[17px] font-normal text-[#ADADAD] tabular-nums">
+                    {won(feeSplit.base)}
+                  </span>
+                </div>
+                <div className="flex items-center mt-[2px]">
+                  <span className="flex-1 text-[17px] font-normal text-[#ADADAD] pl-[14px]">할증 배달료</span>
+                  <span className="w-[64px]" />
+                  <span className="w-[100px] text-right text-[17px] font-normal text-[#ADADAD] tabular-nums">
+                    {won(feeSplit.surcharge)}
+                  </span>
+                </div>
+              </>
+            )}
           </div>
         )}
 

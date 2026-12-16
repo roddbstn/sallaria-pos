@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { won } from '../../lib/ipc'
 import StoreRadiusMap from './StoreRadiusMap'
+// 계산과 기본값은 lib 하나에 모아 둔다 — 설정 화면과 주문 화면이 같은 규칙을 봐야 한다
+import { TIP_DEFAULTS, type Tip } from '../../lib/delivery-fee'
 
 // 매장 정보 > 배달 정보 — 거리에 따른 배달팁 설정.
 // 구조는 배민 셀프서비스의 '가게배달 추가 배달팁'을 따른다.
@@ -21,13 +23,6 @@ import StoreRadiusMap from './StoreRadiusMap'
 // 계산은 DB 가 한다 — calculate_delivery_fee(). 손님 앱이 주문할 때 부르는 그 함수다.
 // 아래 estimate 는 **그 함수와 같은 규칙**이어야 한다(미리보기가 거짓말하면 안 된다).
 
-interface Tip {
-  baseDistanceM: number
-  baseFee:       number
-  tierDistanceM: number
-  tierFee:       number
-}
-
 /** 할증 단위 선택지 — 100m 또는 500m */
 const TIER_DISTANCES = [100, 500]
 
@@ -38,24 +33,7 @@ const BASE_DISTANCES = [1000, 1500, 2000, 2500, 3000]
 const TIER_FEE_MIN = 100
 const TIER_FEE_MAX = 300
 
-const DEFAULTS: Tip = {
-  baseDistanceM: 1500, baseFee: 4000,
-  tierDistanceM: 100, tierFee: 100,
-}
-
-/**
- * 거리 → 배달팁. **DB 의 calculate_delivery_fee 와 같은 규칙이어야 한다.**
- *
- * 거리별 표를 걷어내면서 화면에서는 안 쓰게 됐지만 남겨둔다 —
- * 이 규칙이 DB 와 같은지 검증하는 테스트(delivery-fee.test.ts)가 여기를 본다.
- * 규칙이 갈라지면 그 테스트가 먼저 운다.
- */
-export function estimate(distanceM: number, t: Tip): number {
-  if (distanceM <= t.baseDistanceM) return t.baseFee
-  if (t.tierDistanceM <= 0) return t.baseFee
-  const tiers = Math.ceil((distanceM - t.baseDistanceM) / t.tierDistanceM)
-  return t.baseFee + tiers * t.tierFee
-}
+const DEFAULTS: Tip = TIP_DEFAULTS
 
 /** m → 사람이 읽는 거리 */
 function distanceLabel(m: number): string {

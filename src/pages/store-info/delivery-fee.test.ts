@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { estimate } from './DeliveryPanel'
+import { estimate } from '../../lib/delivery-fee'
 
 // 이 계산은 **DB 의 calculate_delivery_fee 와 한 글자도 다르면 안 된다.**
 // 설정 화면이 보여준 금액과 손님이 실제로 낸 금액이 어긋나면,
@@ -58,5 +58,34 @@ describe('estimate — 거리별 배달팁', () => {
     const t = { ...T, tierDistanceM: 0 }
     expect(estimate(5000, t)).toBe(4000)
     expect(Number.isFinite(estimate(5000, t))).toBe(true)
+  })
+})
+
+// ── 주문에 찍힌 배달료를 기본/할증으로 가르기 ────────────────────────────────
+import { splitDeliveryFee } from '../../lib/delivery-fee'
+
+describe('splitDeliveryFee', () => {
+  it('합계에서 기본팁을 빼면 할증이다', () => {
+    expect(splitDeliveryFee(9200, 4000)).toEqual({ base: 4000, surcharge: 5200 })
+  })
+
+  it('기본 거리 안쪽이면 할증 0', () => {
+    expect(splitDeliveryFee(4000, 4000)).toEqual({ base: 4000, surcharge: 0 })
+  })
+
+  it('배달이 아니거나 배달료가 없으면 null', () => {
+    expect(splitDeliveryFee(0, 4000)).toBeNull()
+    expect(splitDeliveryFee(null, 4000)).toBeNull()
+    expect(splitDeliveryFee(undefined, 4000)).toBeNull()
+  })
+
+  it('매장 설정을 아직 못 읽었으면 null — 합계만 보여준다', () => {
+    expect(splitDeliveryFee(9200, null)).toBeNull()
+    expect(splitDeliveryFee(9200, undefined)).toBeNull()
+  })
+
+  it('주문 뒤에 기본팁을 올렸으면 null — 음수 할증을 보여주느니 합계만', () => {
+    // 3,500원 시절 주문인데 지금 기본팁이 4,000원이면 할증이 -500 이 된다
+    expect(splitDeliveryFee(3500, 4000)).toBeNull()
   })
 })

@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, Fragment } from 'react'
 import { supabase } from '../lib/supabase'
 import { useStore } from '../lib/store-context'
+import { useDeliveryBaseFee } from '../hooks/useDeliveryBaseFee'
 import { mapOrderRow } from '../lib/mappers'
 import { won, orderToPayload } from '../lib/ipc'
 import { sortActiveQueue } from '../lib/order-queue'
@@ -42,6 +43,8 @@ let cancelCols = `
 
 export default function Home({ onOpenOrders }: { onOpenOrders?: () => void }) {
   const { storeId, storeName } = useStore()
+  // 배달료를 기본/할증으로 가르는 데 쓴다 (lib/delivery-fee.ts)
+  const deliveryBaseFee = useDeliveryBaseFee(storeId)
 
   const [active,  setActive]  = useState<Order[]>([])
   const [done,    setDone]    = useState<Order[]>([])
@@ -340,6 +343,7 @@ export default function Home({ onOpenOrders }: { onOpenOrders?: () => void }) {
               onCancel={() => setConfirmCancel(selected)}
               onReprint={() => handleReprint(selected)}
               busy={busy}
+              deliveryBaseFee={deliveryBaseFee}
             />
           ) : (
             <div className="h-full rounded-[14px] bg-canvas-soft flex items-center justify-center">
