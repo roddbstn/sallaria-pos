@@ -10,6 +10,7 @@ import Pressable from '../components/menu/Pressable'
 import { TOAST_BOX } from '../components/BottomToast'
 import LoadingBlock from '../components/ui/LoadingBlock'
 import SearchField from '../components/ui/SearchField'
+import QrPreview from '../components/menu/QrPreview'
 
 /**
  * 품절·숨김 화면.
@@ -50,6 +51,13 @@ export default function SoldOutHidden() {
   const [optionRows, setOptionRows] = useState<Row[]>([])
   const [loading, setLoading] = useState(true)
   const [toast,   setToast]   = useState<string | null>(null)
+  /**
+   * 미리보기를 다시 불러오는 손잡이.
+   *
+   * 숨김·품절을 바꿔도 iframe 안쪽은 스스로 다시 읽지 않는다. 자동으로 새로고침하면
+   * 손님 화면이 손볼 때마다 깜빡여서, 누를 때만 다시 읽는다.
+   */
+  const [previewKey, setPreviewKey] = useState(0)
 
   function flash(msg: string) {
     setToast(msg)
@@ -158,7 +166,12 @@ export default function SoldOutHidden() {
   const label       = kind === 'menu' ? '메뉴' : '옵션'
 
   return (
-    <div className="relative bg-gray-100 flex-1 overflow-hidden min-h-0 flex flex-col">
+    <div className="bg-gray-100 flex flex-1 overflow-hidden min-h-0">
+      {/* 좌측 — 막혀 있는 것.
+          ⚠️ `min-h-0` 과 `overflow-hidden` 이 **둘 다** 있어야 한다. 없으면 이 열이
+             내용 높이(헤더 101 + 목록 전체)로 커지면서 행 전체가 부모를 넘어서고,
+             그러면 옆의 우측 패널 `h-full` 이 **0** 이 된다(미리보기가 안 보였다). */}
+      <div className="relative flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
       {/* 상단 고정 — 검색 · 메뉴/옵션 · 상태 거르개 */}
       <div className="flex-shrink-0 bg-gray-100" style={{ padding: '17px 26px 0' }}>
         <SearchField
@@ -302,6 +315,31 @@ export default function SoldOutHidden() {
       {toast && (
         <div className={`absolute bottom-6 left-1/2 -translate-x-1/2 z-40 ${TOAST_BOX} text-[14px]`}>{toast}</div>
       )}
+      </div>
+
+      {/* 우측 — 손님이 보는 화면.
+          이 화면에서 숨김을 풀거나 걸고 나서 "진짜 그렇게 보이나"를 확인할 곳이 없었다.
+          메뉴관리의 미리보기와 **같은 컴포넌트**다(components/menu/QrPreview.tsx).
+          여기 안 보이면 손님에게도 안 보인다 — 그게 이 패널이 하는 말 전부다. */}
+      <div className="relative flex-shrink-0 w-[400px] h-full bg-white shadow-[0px_1px_8.3px_1px_rgba(0,0,0,0.1)] overflow-hidden">
+        <div className="absolute flex items-baseline gap-[8px]" style={{ left: 26, top: 19 }}>
+          <span className="text-[17px] font-semibold text-ink">손님 화면</span>
+          <span className="text-[14px] text-[#ADADAD]">실제 주문은 접수되지 않아요</span>
+        </div>
+        <button
+          onClick={() => setPreviewKey(k => k + 1)}
+          className="pressable-soft absolute text-[15px] text-[#6A635E] hover:text-ink"
+          style={{ right: 26, top: 20 }}
+          title="방금 바꾼 게 반영됐는지 다시 불러오기"
+        >
+          새로고침 ⟳
+        </button>
+        <QrPreview
+          storeId={storeId}
+          resetKey={String(previewKey)}
+          style={{ left: 0, top: 55, height: 'calc(100% - 55px)', width: 400 }}
+        />
+      </div>
     </div>
   )
 }

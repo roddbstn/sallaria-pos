@@ -21,6 +21,7 @@ import { toggleOne, toggleCategory, categoryState } from '../lib/menu-selection'
 import Pressable from '../components/menu/Pressable'
 import SelectBox from '../components/ui/SelectBox'
 import SearchField from '../components/ui/SearchField'
+import QrPreview, { QR_ORIGIN } from '../components/menu/QrPreview'
 
 type MenuTab      = 'menu' | 'option' | 'category'
 import type { SoldOutState } from '../components/menu/menu-form-types'
@@ -174,21 +175,12 @@ export default function Menus() {
     return () => ro.disconnect()
   })
 
-  // QR오더 미리보기(iframe)와 좌측 카테고리 선택을 양방향으로 동기화.
-  // postMessage는 "이 특정 부모창 ↔ 이 특정 iframe" 사이에서만 오가므로, 손님이 QR코드를 찍어
-  // 최상위 탭으로 여는 실제 sallaria.web.app에는 전혀 영향 없음 — iframe 안에서 열렸을 때만 작동.
-  const QR_ORIGIN = 'https://sallaria.web.app'
-  const qrIframeRef = useRef<HTMLIFrameElement>(null)
-
-  // 왼쪽에서 카테고리를 바꾸면 iframe에도 알림
-  useEffect(() => {
-    qrIframeRef.current?.contentWindow?.postMessage(
-      { type: 'SUNPOS_SELECT_CATEGORY', categoryId: previewCatId === 'all' ? null : previewCatId },
-      QR_ORIGIN
-    )
-  }, [previewCatId])
-
-  // iframe(QR오더) 안에서 카테고리를 바꾸면 왼쪽도 따라감
+  // QR오더 미리보기와 좌측 카테고리 선택을 양방향으로 동기화.
+  //
+  // 왼쪽 → 미리보기 방향은 QrPreview 가 `categoryId` prop 으로 맡는다(ref 도 거기 있다).
+  // 여기 남은 건 **반대 방향** 하나뿐이다 — 미리보기 안에서 분류를 바꾸면 왼쪽이 따라간다.
+  // postMessage 는 "이 부모창 ↔ 이 iframe" 사이에서만 오가므로, 손님이 QR 을 찍어 최상위
+  // 탭으로 여는 실제 sallaria.web.app 에는 영향이 없다.
   useEffect(() => {
     function onMessage(e: MessageEvent) {
       if (e.origin !== QR_ORIGIN) return
@@ -2233,43 +2225,12 @@ export default function Menus() {
                           + 카테고리 추가하기
                         </button>
                       </div>
-                    ) : !storeId ? (
-                      // storeId 없이 /demo를 열면 salaria-prepaid가 "침산" 매장으로 폴백해버려서
-                      // 엉뚱한 매장 메뉴가 뜬다 — 세션이 아직 없으면 아예 iframe을 띄우지 않는다
-                      <div className="absolute inset-0 flex items-center justify-center text-[17px] text-[#ADADAD]">
-                        매장 정보를 불러오는 중…
-                      </div>
                     ) : (
-                    // 진짜 원인(로컬 테스트 페이지로 재현 후 확인): <iframe>은 "replaced element"라
-                    // position:absolute에 top+bottom만 주면(height 생략) 일반 div처럼 그 사이 간격만큼
-                    // 자동으로 안 늘어나고 브라우저 기본값인 150px로 떨어진다 — 그래서 임베드된 사이트의
-                    // 공지 모달(화면 중앙에 꽉 차야 할 내용)이 150px짜리 좁은 창 안에 끼어서 일부만 보이고
-                    // 나머지는 흰 배경만 보였던 것. top + height(calc)로 명시하니 바로 해결됨.
-                    // 같은 이유로 width도 left+right만으로는 자동으로 안 늘어나므로(replaced element는
-                    // 양 축 다 동일한 함정) 폭도 명시적으로 계산해서 넣는다 — 패널(400px) 전체를 꽉 채움.
-                    // 좌우 여백은 iframe 자체가 아니라 그 안에 임베드된 사이트 쪽 레이아웃 패딩에 맡긴다.
-                    <iframe
-                      // storeId를 key에 포함 — 매장이 바뀌면 src만 갈아끼우는 게 아니라 iframe 자체를
-                      // 새로 만들어서, 이전 매장 세션(sessionStorage)이 남아 재사용되는 일이 없게 한다
-                      key={`${rightTab}-${storeId}`}
-                      ref={qrIframeRef}
-                      // storeId를 안 넘기면 salaria-prepaid의 /demo가 예전처럼 "침산" 매장으로
-                      // 폴백해버려서, 모든 sunpos 계정에서 침산점 메뉴만 보이는 버그가 있었음 —
-                      // 이제 현재 로그인된 매장의 실제 메뉴가 뜨도록 store 쿼리파라미터로 넘김
-                      src={`https://sallaria.web.app/demo?store=${storeId}`}
-                      title="sallaria.web.app 실제 메뉴 화면 (데모 세션 — 실제 주문 접수 안 됨)"
-                      className="absolute border-0"
+                    <QrPreview
+                      storeId={storeId}
+                      categoryId={previewCatId === 'all' ? null : previewCatId}
+                      resetKey={rightTab}
                       style={{ left: 0, top: 55, height: 'calc(100% - 55px)', width: 400 }}
-                      onLoad={() => {
-                        // iframe이 막 로드된 직후엔 아직 메뉴 데이터를 못 받았을 수 있어 바로 보내면
-                        // 유실될 수 있음 — 약간의 지연을 두고 현재 선택된 카테고리를 한 번 더 동기화
-                        setTimeout(() => {
-                          qrIframeRef.current?.contentWindow?.postMessage(
-                            { type: 'SUNPOS_SELECT_CATEGORY', categoryId: previewCatId === 'all' ? null : previewCatId },
-                            QR_ORIGIN
-                          )
-                        }, 800)
-                      }}
                     />
                     )
                   ) : menuViewMode === 'individual' && optionReorderMode && optionPanelMenu ? (
