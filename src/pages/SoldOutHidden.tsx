@@ -165,8 +165,12 @@ export default function SoldOutHidden() {
   const anySoldOut  = picked.some(r => r.soldOut)
   const label       = kind === 'menu' ? '메뉴' : '옵션'
 
+  // ⚠️ 루트에 `h-full` 이 **필요하다**. 이 화면이 끼워지는 자리(App.tsx `{PAGE[tab]}`)의
+  //    부모는 flex 컨테이너가 아니라 일반 블록이라 `flex-1` 이 먹지 않는다. 높이를 안 주면
+  //    이 div 가 목록 전체 높이(810px)로 커지면서 부모(660px)를 넘고, 그러면 안쪽 우측
+  //    패널의 `h-full` 이 0 이 되어 미리보기가 통째로 사라진다. 실제로 두 번 그랬다.
   return (
-    <div className="bg-gray-100 flex flex-1 overflow-hidden min-h-0">
+    <div className="bg-gray-100 flex flex-1 h-full overflow-hidden min-h-0">
       {/* 좌측 — 막혀 있는 것.
           ⚠️ `min-h-0` 과 `overflow-hidden` 이 **둘 다** 있어야 한다. 없으면 이 열이
              내용 높이(헤더 101 + 목록 전체)로 커지면서 행 전체가 부모를 넘어서고,
