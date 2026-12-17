@@ -57,7 +57,9 @@ export default function HomeOrderDetail({
 }) {
   const qty  = order.items.reduce((s, it) => s + it.qty, 0)
   const note = parseNote(order.remarks)
-  const bodyRef    = useRef<HTMLDivElement>(null)
+  const bodyRef     = useRef<HTMLDivElement>(null)
+  /** 호버 스크롤이 멈출 자리 — 표 머리글이 맨 위에 서면 거기서부터 읽으면 된다 */
+  const menuHeadRef = useRef<HTMLDivElement>(null)
   const isDelivery = order.method === '배달'
   const feeSplit   = splitDeliveryFee(order.deliveryFee, deliveryBaseFee)
   const isCancelled = order.status === '취소'
@@ -179,7 +181,7 @@ export default function HomeOrderDetail({
         {/* 메뉴 표 */}
         {/* 머리글 밑줄도 아래 행 구분선과 같은 #E5E5E5. 잉크색(#2C261F)으로 그었더니
             머리글만 표에서 떨어져 나와 보였다 — 여기 글자는 13px 회색이라 굵은 선이 과하다. */}
-        <div className="flex items-end border-b border-[#E5E5E5] pb-[8px] text-[17px] font-normal text-[#787878]">
+        <div ref={menuHeadRef} className="flex items-end border-b border-[#E5E5E5] pb-[8px] text-[17px] font-normal text-[#787878]">
           <span className="flex-1">메뉴</span>
           <span className="w-[64px] text-center">수량</span>
           <span className="w-[100px] text-right">금액</span>
@@ -306,6 +308,7 @@ export default function HomeOrderDetail({
              통째로 접힌 아래로 밀리지만, 포장·매장은 보통 한 화면에 들어간다 —
              안 가려진 화면에서 "내려 보세요"는 할 말이 아니다. */
           tooltip={isDelivery ? '마우스를 올려주세요!' : undefined}
+          stopAtRef={menuHeadRef}
         />
       </div>
 

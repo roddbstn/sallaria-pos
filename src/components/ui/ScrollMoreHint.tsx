@@ -16,7 +16,7 @@ import { useEffect, useRef, useState } from 'react'
  *
  * 내용이 바뀌면(주문이 넘어가면) 다시 재므로 카드마다 알아서 맞는다.
  */
-export default function ScrollMoreHint({ targetRef, hoverScroll = false, tooltip }: {
+export default function ScrollMoreHint({ targetRef, hoverScroll = false, tooltip, stopAtRef }: {
   /** 감시할 스크롤 컨테이너 */
   targetRef: React.RefObject<HTMLElement | null>
   /**
@@ -29,6 +29,14 @@ export default function ScrollMoreHint({ targetRef, hoverScroll = false, tooltip
   hoverScroll?: boolean
   /** 올려 두라고 알려주는 말풍선. 없으면 안 띄운다 */
   tooltip?: string
+  /**
+   * 여기까지만 내린다 — 이 요소의 윗변이 스크롤 영역 **맨 위**에 닿으면 멈춘다.
+   * 없으면 바닥까지 간다.
+   *
+   * 바닥까지 가면 정작 보려던 표의 머리글이 화면 밖으로 지나가 버린다.
+   * "어디부터 읽어야 하나"를 다시 찾게 되므로, 멈출 자리를 지정한다.
+   */
+  stopAtRef?: React.RefObject<HTMLElement | null>
 }) {
   const [show, setShow] = useState(false)
   /**
@@ -86,16 +94,24 @@ export default function ScrollMoreHint({ targetRef, hoverScroll = false, tooltip
     const el = targetRef.current
     if (!el) return
     const step = () => {
-      el.scrollTop += 6
-      const atBottom = el.scrollHeight - el.clientHeight - el.scrollTop <= 1
-      scrollRafRef.current = atBottom ? null : requestAnimationFrame(step)
+      // 멈출 자리가 있으면 그 요소의 윗변이 맨 위에 닿는 지점까지만.
+      // 매 프레임 다시 재는 이유: 내려가는 동안 위쪽 요소의 높이가 바뀔 수 있다
+      // (이미지가 늦게 로드되는 등). 그때마다 목표가 따라 움직여야 어긋나지 않는다.
+      const target = stopAtRef?.current
+      const limit = target
+        ? el.scrollTop + (target.getBoundingClientRect().top - el.getBoundingClientRect().top)
+        : el.scrollHeight - el.clientHeight
+
+      if (el.scrollTop >= limit - 1) { scrollRafRef.current = null; return }
+      el.scrollTop = Math.min(el.scrollTop + 6, limit)
+      scrollRafRef.current = requestAnimationFrame(step)
     }
     scrollRafRef.current = requestAnimationFrame(step)
     return () => {
       if (scrollRafRef.current !== null) cancelAnimationFrame(scrollRafRef.current)
       scrollRafRef.current = null
     }
-  }, [hover, hoverScroll, targetRef])
+  }, [hover, hoverScroll, targetRef, stopAtRef])
 
   return (
     <div
