@@ -295,7 +295,7 @@ export default function HomeOrderDetail({
       {/* 아래로 더 있어요 — 배달은 위에 주소 박스가 들어가면서 메뉴가 접힌 아래로
           밀린다. 마우스를 올려 두면 저절로 내려간다(ScrollMoreHint). */}
       <div className="relative">
-        <ScrollMoreHint targetRef={bodyRef} hoverScroll tooltip="마우스를 대주세요!" />
+        <ScrollMoreHint targetRef={bodyRef} hoverScroll tooltip="마우스를 올려주세요!" />
       </div>
 
       {/* 액션 — 세 개. 가장 오른쪽이 가장 크고 유일하게 색을 쓴다(주 동작 자리).

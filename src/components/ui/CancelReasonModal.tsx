@@ -129,11 +129,9 @@ export default function CancelReasonModal({ orderNumber, onClose, onConfirm, bus
             </div>
           )}
 
-          {/* 환원은 묻지 않고 늘 한다 — cancel_order 가 상태 변경과 함께 트랜잭션으로 묶는다.
-              "취소했는데 돈이 안 돌아갔다"가 가장 나쁜 결과라 선택지로 두지 않는다. */}
-          <div className="text-[12px] font-normal text-[#ADADAD]" style={{ marginTop: 14 }}>
-            취소하면 결제 금액은 선결제 잔액으로 바로 돌아갑니다.
-          </div>
+          {/* 환원 안내 문장은 뺐다. 환원은 묻지 않고 늘 하고(cancel_order 가 상태 변경과
+              한 트랜잭션이다), 점주는 이미 아는 사실이다 — 결정할 게 없는 문장이
+              '네/아니요' 바로 위에 있으면 읽을 것이 한 줄 더 느는 것뿐이다. */}
 
           {/* 두 버튼이 같은 폭 — '네'를 크게 만들면 눌러야 할 버튼처럼 읽힌다.
               되돌릴 수 없는 결정에서 기본값은 '아니요' 쪽이어야 한다. */}

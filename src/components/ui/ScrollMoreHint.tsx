@@ -96,6 +96,9 @@ export default function ScrollMoreHint({ targetRef, hoverScroll = false, tooltip
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
+      {/* 말풍선과 꺾쇠가 **한 덩어리로** 튄다. 전엔 꺾쇠만 튀어서 둘이 따로 노는
+          것처럼 보였다 — 말풍선이 가리키는 게 그 꺾쇠인데. */}
+      <div className={hover ? '' : 'scroll-nudge'}>
       {/* 말풍선 — 올려 두면 내려간다는 걸 모르면 이 동그라미는 그냥 장식이다.
           꼬리는 아래를 향해 버튼을 가리킨다. 내려가는 동안엔 숨긴다 — 이미 알아챘으니까. */}
       {tooltip && hoverScroll && (
@@ -111,13 +114,14 @@ export default function ScrollMoreHint({ targetRef, hoverScroll = false, tooltip
           </svg>
         </div>
       )}
-      <div className={`w-[34px] h-[34px] rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.18)] flex items-center justify-center transition-transform duration-150 ${
-        hover ? 'scale-110' : 'scroll-nudge'
+      <div className={`mx-auto w-[34px] h-[34px] rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.18)] flex items-center justify-center transition-transform duration-150 ${
+        hover ? 'scale-110' : ''
       }`}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
           <path d="M6 9.5l6 6 6-6" stroke={hover ? '#2C261F' : '#8C8379'} strokeWidth="2.6"
                 strokeLinecap="round" strokeLinejoin="round" />
         </svg>
+      </div>
       </div>
     </div>
   )
