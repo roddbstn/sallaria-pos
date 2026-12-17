@@ -31,6 +31,13 @@ export default function ScrollMoreHint({ targetRef, hoverScroll = false, tooltip
   tooltip?: string
 }) {
   const [show, setShow] = useState(false)
+  /**
+   * 스크롤이 **위쪽 10% 안**에 있나 — 말풍선을 띄울 조건.
+   *
+   * 한 번이라도 내려가 본 사람은 내려갈 수 있다는 걸 이미 안다. 그 뒤로도 계속
+   * 말을 걸면 잔소리고, 메뉴 줄을 가리기까지 한다. 꺾쇠는 그대로 두고 말풍선만 뺀다.
+   */
+  const [atTop, setAtTop] = useState(true)
   const [hover, setHover] = useState(false)
   const rafRef = useRef<number | null>(null)
   const scrollRafRef = useRef<number | null>(null)
@@ -42,8 +49,11 @@ export default function ScrollMoreHint({ targetRef, hoverScroll = false, tooltip
     const measure = () => {
       // 바닥에서 8px 안쪽이면 '다 봤다'로 친다 — 1px 단위로 따지면
       // 소수점 높이 때문에 끝까지 내려도 안 사라지는 기기가 있다.
-      const more = el.scrollHeight - el.clientHeight - el.scrollTop > 8
+      const range = el.scrollHeight - el.clientHeight
+      const more = range - el.scrollTop > 8
       setShow(more)
+      // 내릴 게 없으면(range 0) 늘 맨 위다 — 0 으로 나누지 않는다
+      setAtTop(range <= 0 ? true : el.scrollTop / range <= 0.10)
     }
 
     // 스크롤은 자주 울린다. 프레임당 한 번으로 묶는다.
@@ -101,7 +111,7 @@ export default function ScrollMoreHint({ targetRef, hoverScroll = false, tooltip
       <div className={hover ? '' : 'scroll-nudge'}>
       {/* 말풍선 — 올려 두면 내려간다는 걸 모르면 이 동그라미는 그냥 장식이다.
           꼬리는 아래를 향해 버튼을 가리킨다. 내려가는 동안엔 숨긴다 — 이미 알아챘으니까. */}
-      {tooltip && hoverScroll && (
+      {tooltip && hoverScroll && atTop && (
         <div className={`mb-[7px] flex flex-col items-center transition-opacity duration-150 ${
           hover ? 'opacity-0' : 'opacity-100'
         }`}>

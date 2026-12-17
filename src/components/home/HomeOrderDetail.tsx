@@ -188,7 +188,11 @@ export default function HomeOrderDetail({
         {order.items.map((it, i) => {
           const opts = (it.optionDetails ?? []).filter(o => !isPriceOption(o.name))
           return (
-            <div key={i} className="py-[12px] border-b border-[#E5E5E5]">
+            // 메뉴끼리는 선으로 가르지 않는다 — 줄바꿈과 여백만으로 이미 갈린다.
+            // 선을 그으면 메뉴 하나하나가 **따로 접수할 항목**처럼 보여서, 한 주문을
+            // 여러 건으로 읽게 된다. 마지막 메뉴 아래 선은 남긴다 — 거기부터는
+            // 배달료·최종금액이라 성격이 다르다.
+            <div key={i} className={`py-[12px] ${i === order.items.length - 1 ? 'border-b border-[#E5E5E5]' : ''}`}>
               <div className="flex items-start">
                 <span className="flex-1 text-[22px] font-medium text-[#1E1E1E] pr-[8px]">{it.name}</span>
                 <span className="w-[64px] text-center text-[22px] font-medium text-[#1E1E1E] tabular-nums">{it.qty}</span>
@@ -295,7 +299,14 @@ export default function HomeOrderDetail({
       {/* 아래로 더 있어요 — 배달은 위에 주소 박스가 들어가면서 메뉴가 접힌 아래로
           밀린다. 마우스를 올려 두면 저절로 내려간다(ScrollMoreHint). */}
       <div className="relative">
-        <ScrollMoreHint targetRef={bodyRef} hoverScroll tooltip="마우스를 올려주세요!" />
+        <ScrollMoreHint
+          targetRef={bodyRef}
+          hoverScroll
+          /* 말풍선은 **배달일 때만**. 배달은 위에 주소 박스가 들어가면서 메뉴가
+             통째로 접힌 아래로 밀리지만, 포장·매장은 보통 한 화면에 들어간다 —
+             안 가려진 화면에서 "내려 보세요"는 할 말이 아니다. */
+          tooltip={isDelivery ? '마우스를 올려주세요!' : undefined}
+        />
       </div>
 
       {/* 액션 — 세 개. 가장 오른쪽이 가장 크고 유일하게 색을 쓴다(주 동작 자리).
