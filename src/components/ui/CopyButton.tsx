@@ -10,8 +10,9 @@ export default function CopyButton({ text, variant = 'gray' }: { text: string; v
       setTimeout(() => setCopied(false), 1500)
     })
   }
-  // gray = 어두운 헤더 위, black = 밝은 회색 박스 위
-  const color = copied ? '#00C45A' : variant === 'black' ? '#414141' : '#D9D9D9'
+  // gray = 어두운 헤더 위, black = 밝은 회색 박스 위.
+  // 복사된 뒤에는 이 색을 안 쓴다 — 아래 초록 원이 제 색을 들고 있다.
+  const color = variant === 'black' ? '#414141' : '#D9D9D9'
   return (
     <button
       onClick={handleCopy}
@@ -20,8 +21,12 @@ export default function CopyButton({ text, variant = 'gray' }: { text: string; v
       className="ml-[5px] p-[2px] rounded-[4px] hover:opacity-60 transition-opacity flex-shrink-0"
     >
       {copied ? (
-        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke={color} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+        /* 초록 원 안에 흰 체크 — 선으로만 그린 체크는 옆 글자들 사이에서 획 하나로
+           묻혔다. 꽉 찬 원이면 글자가 아니라 **표식**으로 읽혀서 멀리서도 걸린다. */
+        <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="8" cy="8" r="8" fill="#00C45A" />
+          <path d="M4.4 8.3L6.9 10.8L11.6 5.6" stroke="#FFFFFF" strokeWidth="1.7"
+                strokeLinecap="round" strokeLinejoin="round" fill="none" />
         </svg>
       ) : (
         <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
