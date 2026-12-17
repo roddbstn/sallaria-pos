@@ -6,6 +6,8 @@ import { isKnownCancelReason } from '../../lib/cancel-reason'
 import { pickupClock, pickupLabel } from '../../lib/pickup-time'
 import type { Order } from '../../lib/mock-data'
 import { splitDeliveryFee } from '../../lib/delivery-fee'
+import ScrollMoreHint from '../ui/ScrollMoreHint'
+import { useRef } from 'react'
 
 // 홈 우측의 주문 상세.
 //
@@ -55,6 +57,7 @@ export default function HomeOrderDetail({
 }) {
   const qty  = order.items.reduce((s, it) => s + it.qty, 0)
   const note = parseNote(order.remarks)
+  const bodyRef    = useRef<HTMLDivElement>(null)
   const isDelivery = order.method === '배달'
   const feeSplit   = splitDeliveryFee(order.deliveryFee, deliveryBaseFee)
   const isCancelled = order.status === '취소'
@@ -110,7 +113,7 @@ export default function HomeOrderDetail({
       </div>
 
       {/* 본문 */}
-      <div className="flex-1 min-h-0 overflow-y-auto px-[28px]">
+      <div ref={bodyRef} className="relative flex-1 min-h-0 overflow-y-auto px-[28px]">
         {/* 취소 사유 — **요청사항과 별개의 박스**로, 그 위에 둔다.
             전엔 요청사항 박스를 취소 사유로 바꿔치기했다. 그러면 점주가 고른 사유가
             손님이 쓴 요청사항 자리에 앉아서, 누가 쓴 말인지가 섞인다.
@@ -146,7 +149,7 @@ export default function HomeOrderDetail({
           if (!req) return null
           return (
             <div className="mb-[16px] rounded-[10px] bg-[#FFF4E8] px-[14px] py-[11px]">
-              <div className="text-[19px] font-medium text-[#2C261F] leading-relaxed">{req}</div>
+              <div className="text-[19px] font-semibold text-[#2C261F] leading-relaxed">{req}</div>
             </div>
           )
         })()}
@@ -251,17 +254,14 @@ export default function HomeOrderDetail({
           </span>
         </div>
 
-        {/* 고객 정보 — 기본은 가린다. 이 화면은 카운터 앞에서 손님에게 그대로 보인다.
-            '고객 정보'라는 라벨은 뺐다. 아래 두 줄이 이미 고객 정보라서 라벨이 한 줄을 더 먹기만 했다.
-            그 자리는 **주문 일시**가 쓴다 — 블록에서 유일하게 가려지지 않는 값이고,
-            전화를 걸기 전에 "언제 시킨 건지"를 먼저 봐야 한다. */}
+        {/* 고객 정보 — **배달이 아닐 때만.**
+            배달은 위쪽 박스에 전화·주소를 이미 펼쳐 놨고, 거래처 이름은 왼쪽 주문 카드에
+            그대로 있다. 같은 값을 아래에 한 번 더 두면 메뉴가 그만큼 화면 밖으로 밀린다
+            — 정작 봐야 하는 건 메뉴다.
+            포장·매장은 이 블록이 유일한 자리라 그대로 둔다(그쪽은 손님이 카운터 앞에
+            서 있어서 이름·전화를 가려 둔다). */}
+        {!isDelivery && (
         <div className="rounded-[10px] bg-[#F7F7F7] px-[14px] py-[12px] mb-[16px]">
-          {/* 손님이 **주문할 때 고른** 수령 시각.
-              점주가 접수하며 정한 소요시간(prepMins)과는 다른 값이다 —
-              이건 손님이 한 말이고, 끝난 주문에서도 안 변한다.
-              주문 시각이 기준이라 그때 화면에 떴던 시각과 같다.
-              안 고른 주문(배달 등)은 줄 자체를 안 그린다 — '미선택'이라고 적으면
-              손님이 건너뛴 것처럼 읽힌다. */}
           {order.requestedPickupMinutes != null && (
             <div className="mb-[6px]">
               <span className="text-[15px] font-normal text-[#787878] tabular-nums">
@@ -270,11 +270,6 @@ export default function HomeOrderDetail({
               </span>
             </div>
           )}
-          {/* 눈 버튼은 값 바로 옆에 붙는다 — 주문 팝업·고객 패널과 같은 RevealText 다.
-              전엔 박스 오른쪽 위에 '보기' 글자 하나가 떨어져 있어서, 무엇을 여는 버튼인지
-              가려진 값과 떨어져 보였다.
-              key 를 주는 이유: 이 패널은 주문을 바꿔도 다시 그려지지 않아서, key 가 없으면
-              A 를 열어둔 상태가 B 로 넘어간다. */}
           <div className="flex items-center gap-[4px] text-[17px] font-normal text-[#1E1E1E] min-w-0">
             <span className="truncate">{order.accountName}</span>
             <span className="text-[#787878] flex-shrink-0">·</span>
@@ -284,8 +279,7 @@ export default function HomeOrderDetail({
               className="text-[#787878] flex-shrink-0" iconSize={13}
             />
           </div>
-          {/* 배달이면 위 박스에 이미 펼쳐 놨다 — 같은 번호를 두 번 둘 이유가 없다 */}
-          {!isDelivery && order.phone && (
+          {order.phone && (
             <div className="mt-[2px]">
               <RevealText
                 key={`p-${order.code}`}
@@ -294,13 +288,14 @@ export default function HomeOrderDetail({
               />
             </div>
           )}
-          {/* 배달 주소는 **복사**가 된다 — 눈으로 옮겨 적으면 숫자 하나가 틀어진다.
-              도로명과 상세주소를 **줄과 버튼까지 나눠** 둔다. 붙여 넣는 곳이
-              보통 둘로 갈려 있어서다(배달앱·내비는 도로명만 받고 상세주소는
-              따로 적는 칸이 있다). 한 덩어리로 복사하면 거기서 사람이 손으로
-              잘라내야 한다.
-              (주문 팝업의 배달 주소도 같은 버튼을 쓴다) */}
         </div>
+        )}
+      </div>
+
+      {/* 아래로 더 있어요 — 배달은 위에 주소 박스가 들어가면서 메뉴가 접힌 아래로
+          밀린다. 마우스를 올려 두면 저절로 내려간다(ScrollMoreHint). */}
+      <div className="relative">
+        <ScrollMoreHint targetRef={bodyRef} hoverScroll tooltip="마우스를 대주세요!" />
       </div>
 
       {/* 액션 — 세 개. 가장 오른쪽이 가장 크고 유일하게 색을 쓴다(주 동작 자리).

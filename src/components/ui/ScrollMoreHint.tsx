@@ -16,12 +16,24 @@ import { useEffect, useRef, useState } from 'react'
  *
  * 내용이 바뀌면(주문이 넘어가면) 다시 재므로 카드마다 알아서 맞는다.
  */
-export default function ScrollMoreHint({ targetRef }: {
+export default function ScrollMoreHint({ targetRef, hoverScroll = false, tooltip }: {
   /** 감시할 스크롤 컨테이너 */
   targetRef: React.RefObject<HTMLElement | null>
+  /**
+   * 마우스를 올리면 **저절로 내려간다**.
+   *
+   * 누르는 게 아니라 올려만 두는 이유: 내려야 할 양이 화면마다 다른데, 클릭이면
+   * 몇 번을 눌러야 하는지 모른 채 계속 누르게 된다. 올려 두면 원하는 만큼만 내려가고
+   * 떼면 바로 멈춘다 — 손이 조절한다.
+   */
+  hoverScroll?: boolean
+  /** 올려 두라고 알려주는 말풍선. 없으면 안 띄운다 */
+  tooltip?: string
 }) {
   const [show, setShow] = useState(false)
+  const [hover, setHover] = useState(false)
   const rafRef = useRef<number | null>(null)
+  const scrollRafRef = useRef<number | null>(null)
 
   useEffect(() => {
     const el = targetRef.current
@@ -57,16 +69,53 @@ export default function ScrollMoreHint({ targetRef }: {
     }
   }, [targetRef])
 
+  // 올려 둔 동안 프레임마다 조금씩 내린다. 한 번에 왕창 내리면 어디로 왔는지
+  // 놓치므로, 눈이 따라올 수 있는 속도(프레임당 6px ≈ 360px/초)로 민다.
+  useEffect(() => {
+    if (!hover || !hoverScroll) return
+    const el = targetRef.current
+    if (!el) return
+    const step = () => {
+      el.scrollTop += 6
+      const atBottom = el.scrollHeight - el.clientHeight - el.scrollTop <= 1
+      scrollRafRef.current = atBottom ? null : requestAnimationFrame(step)
+    }
+    scrollRafRef.current = requestAnimationFrame(step)
+    return () => {
+      if (scrollRafRef.current !== null) cancelAnimationFrame(scrollRafRef.current)
+      scrollRafRef.current = null
+    }
+  }, [hover, hoverScroll, targetRef])
+
   return (
     <div
       aria-hidden
-      className={`pointer-events-none absolute bottom-[10px] left-1/2 -translate-x-1/2 transition-opacity duration-200 ${
+      className={`absolute bottom-[10px] left-1/2 -translate-x-1/2 flex flex-col items-center transition-opacity duration-200 ${
         show ? 'opacity-100' : 'opacity-0'
-      }`}
+      } ${hoverScroll && show ? 'pointer-events-auto' : 'pointer-events-none'}`}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
     >
-      <div className="scroll-nudge w-[34px] h-[34px] rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.18)] flex items-center justify-center">
+      {/* 말풍선 — 올려 두면 내려간다는 걸 모르면 이 동그라미는 그냥 장식이다.
+          꼬리는 아래를 향해 버튼을 가리킨다. 내려가는 동안엔 숨긴다 — 이미 알아챘으니까. */}
+      {tooltip && hoverScroll && (
+        <div className={`mb-[7px] flex flex-col items-center transition-opacity duration-150 ${
+          hover ? 'opacity-0' : 'opacity-100'
+        }`}>
+          <div className="rounded-[18px] bg-white shadow-[0_2px_8px_rgba(0,0,0,0.16)] px-[16px] py-[7px] whitespace-nowrap text-[15px] font-semibold text-[#2C261F]">
+            {tooltip}
+          </div>
+          {/* 꼬리 — 말풍선과 같은 흰색. 그림자는 안 준다(몸통 그림자와 겹쳐 턱이 진다) */}
+          <svg width="16" height="8" viewBox="0 0 16 8" className="-mt-px" aria-hidden>
+            <path d="M0 0H16L9.1 7.2a1.5 1.5 0 0 1-2.2 0L0 0Z" fill="#FFFFFF" />
+          </svg>
+        </div>
+      )}
+      <div className={`w-[34px] h-[34px] rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.18)] flex items-center justify-center transition-transform duration-150 ${
+        hover ? 'scale-110' : 'scroll-nudge'
+      }`}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-          <path d="M6 9.5l6 6 6-6" stroke="#8C8379" strokeWidth="2.6"
+          <path d="M6 9.5l6 6 6-6" stroke={hover ? '#2C261F' : '#8C8379'} strokeWidth="2.6"
                 strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </div>
