@@ -48,11 +48,21 @@ export default function HomeOrderCard({ order, selected, onClick, now, notified 
   return (
     <button
       onClick={onClick}
-      className={`pressable w-full text-left rounded-[14px] px-[16px] py-[16px] flex items-center gap-[12px] transition-colors ${
+      className={`pressable w-full text-left rounded-[14px] border px-[15px] py-[15px] flex items-center gap-[12px] transition-colors ${
         // 그림자는 **사방에 고르게, 아주 연하게**. 전엔 0_2px_10px 라 y 로 2px 밀려서
         // 아래·오른쪽만 짙어 보였다(카드가 한쪽으로 기운 것처럼 읽힌다).
         // offset 을 빼고 blur 만 남기면 네 변이 같은 농도로 깔린다.
-        selected ? 'bg-[#FCFCFC] shadow-[0_0_10px_rgba(44,38,31,0.10)]' : 'bg-canvas-soft hover:bg-[#FCFCFC]'
+        // (그림자가 왼쪽만 잘려 오른쪽으로 기운 것처럼 보이던 건 여기가 아니라
+        //  Home.tsx 의 스크롤 칸 padding 이 한쪽에만 있어서였다 — 거기서 고쳤다.)
+        //
+        // 테두리는 **고른 뒤에만** 웜 라인(#C1B7AA)이 돈다. 밝기·그림자만으로는
+        // 1.5~2m 밖에서 어느 장을 고른 건지 한 박자 늦게 읽힌다 — 테두리는 거리에서
+        // 가장 먼저 잡히는 신호다. 안 고른 카드도 border 를 투명으로 깔아 둔다:
+        // 고를 때만 1px 이 생기면 카드가 그 순간 1px 커지면서 글자가 흔들린다.
+        // 안쪽 여백은 16→15 — 테두리 1px 만큼 돌려줘서 바깥 치수가 그대로다.
+        selected
+          ? 'bg-[#FCFCFC] border-[#C1B7AA] shadow-[0_0_10px_rgba(44,38,31,0.10)]'
+          : 'bg-canvas-soft border-transparent hover:bg-[#FCFCFC]'
       }`}
     >
       <div className="flex-1 min-w-0">

@@ -1,9 +1,6 @@
 import { won, orderToPayload, parseNote } from '../../lib/ipc'
-import { maskName } from '../../lib/mask'
-import RevealText from '../ui/RevealText'
 import CopyButton from '../ui/CopyButton'
 import { isKnownCancelReason } from '../../lib/cancel-reason'
-import { pickupClock, pickupLabel } from '../../lib/pickup-time'
 import type { Order } from '../../lib/mock-data'
 import { splitDeliveryFee } from '../../lib/delivery-fee'
 import ScrollMoreHint from '../ui/ScrollMoreHint'
@@ -263,34 +260,12 @@ export default function HomeOrderDetail({
           </span>
         </div>
 
-        {/* 고객 정보 — **배달이 아닐 때만.**
-            배달은 위쪽 박스에 전화·주소를 이미 펼쳐 놨고, 거래처 이름은 왼쪽 주문 카드에
-            그대로 있다. 같은 값을 아래에 한 번 더 두면 메뉴가 그만큼 화면 밖으로 밀린다
-            — 정작 봐야 하는 건 메뉴다.
-            포장·매장은 이 블록이 유일한 자리라 그대로 둔다(그쪽은 손님이 카운터 앞에
-            서 있어서 이름·전화를 가려 둔다). */}
-        {!isDelivery && (
-        <div className="rounded-[10px] bg-[#F7F7F7] px-[14px] py-[12px] mb-[16px]">
-          {order.requestedPickupMinutes != null && (
-            <div className="mb-[6px]">
-              <span className="text-[15px] font-normal text-[#787878] tabular-nums">
-                예상 도착시간 {pickupClock(order.createdAt, order.requestedPickupMinutes)}
-                <span className="text-[#ADADAD]"> ({pickupLabel(order.requestedPickupMinutes)})</span>
-              </span>
-            </div>
-          )}
-          <div className="flex items-center gap-[4px] text-[17px] font-normal text-[#1E1E1E] min-w-0">
-            <span className="truncate">{order.accountName}</span>
-            <span className="text-[#787878] flex-shrink-0">·</span>
-            <RevealText
-              key={`n-${order.code}`}
-              value={order.orderer} masked={maskName(order.orderer)}
-              className="text-[#787878] flex-shrink-0" iconSize={13}
-            />
-          </div>
-          {/* 전화번호는 위 박스로 올라갔다 — 이용방법과 상관없이 거기 하나뿐이다 */}
-        </div>
-        )}
+        {/* 최종금액 아래는 **비워 둔다.**
+            전엔 포장·내점에만 거래처명·주문자명 박스가 붙어 있었다(배달은 위 박스에
+            전화·주소를 이미 펼쳐 놔서 뺐었다). 이제 전화번호도 이용방법과 상관없이
+            위 박스 한 자리로 올라갔고, 거래처명은 왼쪽 주문 카드에 그대로 있다 —
+            같은 값을 표 아래에 한 번 더 두면 메뉴가 그만큼 화면 밖으로 밀린다.
+            이용방법별로 끝이 달라지지도 않는다: 어느 주문이든 최종금액이 마지막 줄이다. */}
       </div>
 
       {/* 위로 — 내려온 적이 있을 때만 천장에 뜬다. 이용방법을 가리지 않는다:

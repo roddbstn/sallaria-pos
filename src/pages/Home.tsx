@@ -311,7 +311,12 @@ export default function Home({ onOpenOrders }: { onOpenOrders?: () => void }) {
       <div className="flex-1 min-h-0 flex gap-[16px] px-[24px] pb-[20px]">
 
         {/* 좌: 주문 목록 */}
-        <div className="w-[440px] flex-shrink-0 overflow-y-auto pr-[4px] flex flex-col gap-[12px]">
+        {/* 좌우 padding 은 **같아야 한다.** 전엔 pr-[4px] 뿐이었는데, overflow-y-auto 는
+            가로도 같이 잘라내서 카드 그림자가 왼쪽에서만 변에 붙어 잘렸다 — 선택한 카드가
+            오른쪽으로 기운 것처럼 보였다(그림자 자체는 offset 0 이다).
+            칸을 440→448 로 넓히면서 padding 을 6px 씩 두 변에 줬다. 카드 폭은 436px 그대로다
+            — 주문번호 5자리 + '12시간' 이 안 잘리는 폭이라 여기서 더 줄이면 안 된다. */}
+        <div className="w-[448px] flex-shrink-0 overflow-y-auto px-[6px] flex flex-col gap-[12px]">
           {loading ? (
             <div className="py-[80px] text-center text-[16px] font-normal text-[#787878]">불러오는 중…</div>
           ) : list.length === 0 ? (
