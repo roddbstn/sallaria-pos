@@ -1,5 +1,5 @@
 import { won, orderToPayload, parseNote } from '../../lib/ipc'
-import { maskName, maskPhone } from '../../lib/mask'
+import { maskName } from '../../lib/mask'
 import RevealText from '../ui/RevealText'
 import CopyButton from '../ui/CopyButton'
 import { isKnownCancelReason } from '../../lib/cancel-reason'
@@ -156,23 +156,24 @@ export default function HomeOrderDetail({
           )
         })()}
 
-        {/* 배달 고객 정보 — 라벨 + 값 + 복사. **배달일 때만** 이렇게 펼친다.
-            포장·매장 주문은 손님이 카운터 앞에 서 있어서 아래쪽 블록처럼 가려 둔다.
-            배달은 반대다 — 전화를 걸고 주소를 내비에 옮겨 적어야 하고, 그때 손님은
-            화면 앞에 없다. 가려 놓으면 누를 것이 한 번 더 늘기만 한다.
+        {/* 고객 정보 — 라벨 + 값 + 복사.
+            **전화번호는 이용방법과 상관없이** 여기 둔다. 포장·내점도 "다 됐는데 안
+            오신다", "빠진 게 있다" 로 전화를 걸고, 그때 번호가 가려져 있으면 누를
+            것이 한 번 더 는다.
+            주소 세 줄은 배달에만 붙는다 — 포장·내점엔 배달할 곳이 없다.
             붙여 넣는 곳이 보통 둘로 갈려 있어서(도로명 / 상세) 줄과 버튼도 나눈다. */}
-        {isDelivery && (note.deliveryAddress || order.phone) && (
+        {(order.phone || (isDelivery && note.deliveryAddress)) && (
           <div className="mb-[16px] rounded-[10px] bg-[#F2F0EE] px-[16px] py-[13px] flex flex-col gap-[7px]">
             {order.phone && (
               <DeliveryRow label="전화번호" value={order.phone} />
             )}
-            {note.deliveryAddress && (
+            {isDelivery && note.deliveryAddress && (
               <DeliveryRow label="기본주소" value={note.deliveryAddress} />
             )}
-            {note.deliveryDetail && (
+            {isDelivery && note.deliveryDetail && (
               <DeliveryRow label="상세주소" value={note.deliveryDetail} />
             )}
-            {note.deliveryNote && (
+            {isDelivery && note.deliveryNote && (
               <DeliveryRow label="배달요청사항" value={note.deliveryNote} />
             )}
           </div>
@@ -285,15 +286,7 @@ export default function HomeOrderDetail({
               className="text-[#787878] flex-shrink-0" iconSize={13}
             />
           </div>
-          {order.phone && (
-            <div className="mt-[2px]">
-              <RevealText
-                key={`p-${order.code}`}
-                value={order.phone} masked={maskPhone(order.phone)}
-                className="text-[16px] font-normal text-[#787878] tabular-nums" iconSize={15}
-              />
-            </div>
-          )}
+          {/* 전화번호는 위 박스로 올라갔다 — 이용방법과 상관없이 거기 하나뿐이다 */}
         </div>
         )}
       </div>
