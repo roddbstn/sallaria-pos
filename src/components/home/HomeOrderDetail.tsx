@@ -21,6 +21,12 @@ const METHOD_SHORT: Record<string, string> = {
 }
 
 /** 주문 시각 — '10/16 14:08' */
+/** 시:분만. 홈은 오늘 것만 보여주므로 날짜는 군더더기다 */
+function clockOnly(iso: string): string {
+  const d = new Date(iso)
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
 function orderedAtLabel(iso: string): string {
   const d = new Date(iso)
   const p = (n: number) => String(n).padStart(2, '0')
@@ -76,6 +82,7 @@ export default function HomeOrderDetail({
         {/* 카드와 같은 표기 — #번호 | 이용방법.
             이용방법에 truncate 를 걸지 않는 이유는 HomeOrderCard 와 같다 —
             '배..' 는 아무 뜻도 없다. 자를 거면 번호를 자른다. */}
+        <span className="flex flex-col min-w-0 overflow-hidden">
         <span className="flex items-baseline min-w-0 overflow-hidden">
           <span className="text-[34px] leading-none font-semibold text-[#1E1E1E] tabular-nums truncate">
             #{order.orderNumber ?? order.code.slice(0, 5)}
@@ -87,6 +94,12 @@ export default function HomeOrderDetail({
           <span className="text-[34px] leading-none font-semibold text-[#1E1E1E] flex-shrink-0 whitespace-nowrap">
             {METHOD_SHORT[order.method] ?? order.method}
           </span>
+        </span>
+        {/* 주문 시각 — 이용방법 바로 아래. '주문' 글자는 뺐다. 이 화면은 오늘 것만
+            보여주므로 날짜도 군더더기고, 남는 건 숫자 네 자리뿐이라 한눈에 읽힌다. */}
+        <span className="text-[17px] font-normal text-[#787878] tabular-nums mt-[6px]">
+          {clockOnly(order.createdAt)}
+        </span>
         </span>
         <button
           onClick={onReprint}
@@ -138,6 +151,28 @@ export default function HomeOrderDetail({
           )
         })()}
 
+        {/* 배달 고객 정보 — 라벨 + 값 + 복사. **배달일 때만** 이렇게 펼친다.
+            포장·매장 주문은 손님이 카운터 앞에 서 있어서 아래쪽 블록처럼 가려 둔다.
+            배달은 반대다 — 전화를 걸고 주소를 내비에 옮겨 적어야 하고, 그때 손님은
+            화면 앞에 없다. 가려 놓으면 누를 것이 한 번 더 늘기만 한다.
+            붙여 넣는 곳이 보통 둘로 갈려 있어서(도로명 / 상세) 줄과 버튼도 나눈다. */}
+        {isDelivery && (note.deliveryAddress || order.phone) && (
+          <div className="mb-[16px] rounded-[10px] bg-[#F2F0EE] px-[16px] py-[13px] flex flex-col gap-[7px]">
+            {order.phone && (
+              <DeliveryRow label="전화번호" value={order.phone} />
+            )}
+            {note.deliveryAddress && (
+              <DeliveryRow label="기본주소" value={note.deliveryAddress} />
+            )}
+            {note.deliveryDetail && (
+              <DeliveryRow label="상세주소" value={note.deliveryDetail} />
+            )}
+            {note.deliveryNote && (
+              <DeliveryRow label="배달요청사항" value={note.deliveryNote} />
+            )}
+          </div>
+        )}
+
         {/* 메뉴 표 */}
         {/* 머리글 밑줄도 아래 행 구분선과 같은 #E5E5E5. 잉크색(#2C261F)으로 그었더니
             머리글만 표에서 떨어져 나와 보였다 — 여기 글자는 13px 회색이라 굵은 선이 과하다. */}
@@ -179,25 +214,25 @@ export default function HomeOrderDetail({
         {isDelivery && (order.deliveryFee ?? 0) > 0 && (
           <div className="py-[12px] border-b border-[#E5E5E5]">
             <div className="flex items-center">
-              <span className="flex-1 text-[19px] font-normal text-[#787878]">배달료</span>
+              <span className="flex-1 text-[19px] font-medium text-[#414141]">배달료</span>
               <span className="w-[64px]" />
-              <span className="w-[100px] text-right text-[19px] font-normal text-[#787878] tabular-nums">
+              <span className="w-[100px] text-right text-[19px] font-medium text-[#414141] tabular-nums">
                 {won(order.deliveryFee ?? 0)}
               </span>
             </div>
             {feeSplit && feeSplit.surcharge > 0 && (
               <>
                 <div className="flex items-center mt-[6px]">
-                  <span className="flex-1 text-[17px] font-normal text-[#ADADAD] pl-[14px]">기본 배달료</span>
+                  <span className="flex-1 text-[17px] font-normal text-[#8C8379] pl-[14px]">기본 배달료</span>
                   <span className="w-[64px]" />
-                  <span className="w-[100px] text-right text-[17px] font-normal text-[#ADADAD] tabular-nums">
+                  <span className="w-[100px] text-right text-[17px] font-normal text-[#8C8379] tabular-nums">
                     {won(feeSplit.base)}
                   </span>
                 </div>
                 <div className="flex items-center mt-[2px]">
-                  <span className="flex-1 text-[17px] font-normal text-[#ADADAD] pl-[14px]">할증 배달료</span>
+                  <span className="flex-1 text-[17px] font-normal text-[#8C8379] pl-[14px]">할증 배달료</span>
                   <span className="w-[64px]" />
-                  <span className="w-[100px] text-right text-[17px] font-normal text-[#ADADAD] tabular-nums">
+                  <span className="w-[100px] text-right text-[17px] font-normal text-[#8C8379] tabular-nums">
                     {won(feeSplit.surcharge)}
                   </span>
                 </div>
@@ -221,11 +256,6 @@ export default function HomeOrderDetail({
             그 자리는 **주문 일시**가 쓴다 — 블록에서 유일하게 가려지지 않는 값이고,
             전화를 걸기 전에 "언제 시킨 건지"를 먼저 봐야 한다. */}
         <div className="rounded-[10px] bg-[#F7F7F7] px-[14px] py-[12px] mb-[16px]">
-          <div className="mb-[6px]">
-            <span className="text-[15px] font-normal text-[#787878] tabular-nums">
-              {orderedAtLabel(order.createdAt)} 주문
-            </span>
-          </div>
           {/* 손님이 **주문할 때 고른** 수령 시각.
               점주가 접수하며 정한 소요시간(prepMins)과는 다른 값이다 —
               이건 손님이 한 말이고, 끝난 주문에서도 안 변한다.
@@ -254,7 +284,8 @@ export default function HomeOrderDetail({
               className="text-[#787878] flex-shrink-0" iconSize={13}
             />
           </div>
-          {order.phone && (
+          {/* 배달이면 위 박스에 이미 펼쳐 놨다 — 같은 번호를 두 번 둘 이유가 없다 */}
+          {!isDelivery && order.phone && (
             <div className="mt-[2px]">
               <RevealText
                 key={`p-${order.code}`}
@@ -269,24 +300,6 @@ export default function HomeOrderDetail({
               따로 적는 칸이 있다). 한 덩어리로 복사하면 거기서 사람이 손으로
               잘라내야 한다.
               (주문 팝업의 배달 주소도 같은 버튼을 쓴다) */}
-          {isDelivery && note.deliveryAddress && (
-            <div className="mt-[6px] flex flex-col gap-[2px]">
-              <div className="flex items-center gap-[2px]">
-                <span className="text-[16px] font-normal text-[#414141] leading-relaxed min-w-0">
-                  {note.deliveryAddress}
-                </span>
-                <CopyButton variant="black" text={note.deliveryAddress} />
-              </div>
-              {note.deliveryDetail && (
-                <div className="flex items-center gap-[2px]">
-                  <span className="text-[16px] font-normal text-[#787878] leading-relaxed min-w-0">
-                    {note.deliveryDetail}
-                  </span>
-                  <CopyButton variant="black" text={note.deliveryDetail} />
-                </div>
-              )}
-            </div>
-          )}
         </div>
       </div>
 
@@ -343,4 +356,24 @@ export default function HomeOrderDetail({
 /** 재출력 payload — 영수증과 같은 금액 3종(DB 값)을 쓰도록 ipc 유틸에 맡긴다 */
 export function reprintPayload(order: Order, storeName: string) {
   return orderToPayload(order, storeName)
+}
+
+/**
+ * 배달 고객 정보 한 줄 — 라벨 · 값 · 복사.
+ *
+ * 라벨 폭을 고정한다(96). 값이 세로로 한 줄에 서야 "전화번호 / 기본주소 / 상세주소"를
+ * 위아래로 훑을 수 있다 — 라벨이 글자 수대로 흔들리면 값의 시작점도 같이 흔들린다.
+ */
+function DeliveryRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-start gap-[10px]">
+      <span className="flex-shrink-0 text-[16px] font-normal text-[#8C8379] leading-relaxed" style={{ width: 96 }}>
+        {label}
+      </span>
+      <span className="flex-1 min-w-0 text-[17px] font-normal text-[#2C261F] leading-relaxed break-words">
+        {value}
+      </span>
+      <CopyButton variant="black" text={value} />
+    </div>
+  )
 }
