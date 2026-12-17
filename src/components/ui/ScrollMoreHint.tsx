@@ -16,7 +16,7 @@ import { useEffect, useRef, useState } from 'react'
  *
  * 내용이 바뀌면(주문이 넘어가면) 다시 재므로 카드마다 알아서 맞는다.
  */
-export default function ScrollMoreHint({ targetRef, hoverScroll = false, tooltip, stopAtRef }: {
+export default function ScrollMoreHint({ targetRef, hoverScroll = false, tooltip, stopAtRef, direction = 'down' }: {
   /** 감시할 스크롤 컨테이너 */
   targetRef: React.RefObject<HTMLElement | null>
   /**
@@ -37,6 +37,11 @@ export default function ScrollMoreHint({ targetRef, hoverScroll = false, tooltip
    * "어디부터 읽어야 하나"를 다시 찾게 되므로, 멈출 자리를 지정한다.
    */
   stopAtRef?: React.RefObject<HTMLElement | null>
+  /**
+   * 어느 쪽으로 더 있다고 말할까.
+   * 'down' 은 아래(바닥에 붙는다), 'up' 은 위(천장에 붙는다).
+   */
+  direction?: 'down' | 'up'
 }) {
   const [show, setShow] = useState(false)
   /**
@@ -58,7 +63,8 @@ export default function ScrollMoreHint({ targetRef, hoverScroll = false, tooltip
       // 바닥에서 8px 안쪽이면 '다 봤다'로 친다 — 1px 단위로 따지면
       // 소수점 높이 때문에 끝까지 내려도 안 사라지는 기기가 있다.
       const range = el.scrollHeight - el.clientHeight
-      const more = range - el.scrollTop > 8
+      // 아래쪽이면 '남은 게 있나', 위쪽이면 '내려온 게 있나'
+      const more = direction === 'up' ? el.scrollTop > 8 : range - el.scrollTop > 8
       setShow(more)
       // 내릴 게 없으면(range 0) 늘 맨 위다 — 0 으로 나누지 않는다
       setAtTop(range <= 0 ? true : el.scrollTop / range <= 0.10)
@@ -85,7 +91,7 @@ export default function ScrollMoreHint({ targetRef, hoverScroll = false, tooltip
       ro.disconnect()
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
     }
-  }, [targetRef])
+  }, [targetRef, direction])
 
   // 올려 둔 동안 프레임마다 조금씩 내린다. 한 번에 왕창 내리면 어디로 왔는지
   // 놓치므로, 눈이 따라올 수 있는 속도(프레임당 6px ≈ 360px/초)로 민다.
@@ -97,6 +103,12 @@ export default function ScrollMoreHint({ targetRef, hoverScroll = false, tooltip
       // 멈출 자리가 있으면 그 요소의 윗변이 맨 위에 닿는 지점까지만.
       // 매 프레임 다시 재는 이유: 내려가는 동안 위쪽 요소의 높이가 바뀔 수 있다
       // (이미지가 늦게 로드되는 등). 그때마다 목표가 따라 움직여야 어긋나지 않는다.
+      if (direction === 'up') {
+        if (el.scrollTop <= 0) { scrollRafRef.current = null; return }
+        el.scrollTop = Math.max(el.scrollTop - 6, 0)
+        scrollRafRef.current = requestAnimationFrame(step)
+        return
+      }
       const target = stopAtRef?.current
       const limit = target
         ? el.scrollTop + (target.getBoundingClientRect().top - el.getBoundingClientRect().top)
@@ -111,12 +123,12 @@ export default function ScrollMoreHint({ targetRef, hoverScroll = false, tooltip
       if (scrollRafRef.current !== null) cancelAnimationFrame(scrollRafRef.current)
       scrollRafRef.current = null
     }
-  }, [hover, hoverScroll, targetRef, stopAtRef])
+  }, [hover, hoverScroll, targetRef, stopAtRef, direction])
 
   return (
     <div
       aria-hidden
-      className={`absolute bottom-[10px] left-1/2 -translate-x-1/2 flex flex-col items-center transition-opacity duration-200 ${
+      className={`absolute ${direction === 'up' ? 'top-[10px]' : 'bottom-[10px]'} left-1/2 -translate-x-1/2 flex flex-col items-center transition-opacity duration-200 ${
         show ? 'opacity-100' : 'opacity-0'
       } ${hoverScroll && show ? 'pointer-events-auto' : 'pointer-events-none'}`}
       onMouseEnter={() => setHover(true)}
@@ -144,7 +156,8 @@ export default function ScrollMoreHint({ targetRef, hoverScroll = false, tooltip
         hover ? 'scale-110' : ''
       }`}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-          <path d="M6 9.5l6 6 6-6" stroke={hover ? '#2C261F' : '#8C8379'} strokeWidth="2.6"
+          <path d={direction === 'up' ? 'M6 14.5l6-6 6 6' : 'M6 9.5l6 6 6-6'}
+                stroke={hover ? '#2C261F' : '#8C8379'} strokeWidth="2.6"
                 strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </div>

@@ -114,8 +114,10 @@ export default function HomeOrderDetail({
         </button>
       </div>
 
-      {/* 본문 */}
-      <div ref={bodyRef} className="relative flex-1 min-h-0 overflow-y-auto px-[28px]">
+      {/* 본문. 바깥을 relative 로 한 겹 두르는 이유: 힌트 두 개가 스크롤을 따라
+          움직이면 안 된다 — 천장·바닥에 **붙어 있어야** 신호다. */}
+      <div className="relative flex-1 min-h-0">
+      <div ref={bodyRef} className="h-full overflow-y-auto px-[28px]">
         {/* 취소 사유 — **요청사항과 별개의 박스**로, 그 위에 둔다.
             전엔 요청사항 박스를 취소 사유로 바꿔치기했다. 그러면 점주가 고른 사유가
             손님이 쓴 요청사항 자리에 앉아서, 누가 쓴 말인지가 섞인다.
@@ -291,18 +293,22 @@ export default function HomeOrderDetail({
         )}
       </div>
 
+      {/* 위로 — 내려온 적이 있을 때만 천장에 뜬다. 이용방법을 가리지 않는다:
+          어느 주문이든 한 번 내려가면 머리글·요청사항이 화면 밖으로 나가는데,
+          그걸 다시 보려고 손으로 스크롤을 거슬러 올리는 게 제일 번거롭다. */}
+      <ScrollMoreHint direction="up" targetRef={bodyRef} hoverScroll />
+
       {/* 아래로 더 있어요 — 배달은 위에 주소 박스가 들어가면서 메뉴가 접힌 아래로
           밀린다. 마우스를 올려 두면 저절로 내려간다(ScrollMoreHint). */}
-      <div className="relative">
-        <ScrollMoreHint
-          targetRef={bodyRef}
-          hoverScroll
-          /* 말풍선은 **배달일 때만**. 배달은 위에 주소 박스가 들어가면서 메뉴가
-             통째로 접힌 아래로 밀리지만, 포장·매장은 보통 한 화면에 들어간다 —
-             안 가려진 화면에서 "내려 보세요"는 할 말이 아니다. */
-          tooltip={isDelivery ? '마우스를 올려주세요!' : undefined}
-          stopAtRef={menuHeadRef}
-        />
+      <ScrollMoreHint
+        targetRef={bodyRef}
+        hoverScroll
+        /* 말풍선은 **배달일 때만**. 배달은 위에 주소 박스가 들어가면서 메뉴가
+           통째로 접힌 아래로 밀리지만, 포장·매장은 보통 한 화면에 들어간다 —
+           안 가려진 화면에서 "내려 보세요"는 할 말이 아니다. */
+        tooltip={isDelivery ? '마우스를 올려주세요!' : undefined}
+        stopAtRef={menuHeadRef}
+      />
       </div>
 
       {/* 액션 — 세 개. 가장 오른쪽이 가장 크고 유일하게 색을 쓴다(주 동작 자리).
@@ -375,7 +381,14 @@ function DeliveryRow({ label, value }: { label: string; value: string }) {
       <span className="flex-1 min-w-0 text-[17px] font-normal text-[#2C261F] leading-relaxed break-words">
         {value}
       </span>
-      <CopyButton variant="black" text={value} />
+      {/* 복사 버튼을 **값 글자 한 줄 높이**의 가운데에 맞춘다.
+          items-start 라 그냥 두면 아이콘이 줄 윗변에 붙어서, 글자보다 눈에 띄게
+          위로 떠 보였다. 값이 여러 줄로 접히는 칸(배달요청사항)도 있어서 전체를
+          가운데 맞출 수는 없다 — **첫 줄**에만 맞춘다.
+          1.625em 은 text-[17px] + leading-relaxed 의 줄 높이 그대로다. */}
+      <span className="flex-shrink-0 flex items-center" style={{ height: '1.625em', fontSize: 17 }}>
+        <CopyButton variant="black" text={value} />
+      </span>
     </div>
   )
 }
