@@ -1978,8 +1978,13 @@ export default function Menus() {
                                 {st === 'permanent' && <OptBadge tone="danger">품절</OptBadge>}
                                 {it.hidden          && <OptBadge tone="mute">숨김</OptBadge>}
                               </div>
+                              {/* 추가가격 — 0원이면 아무것도 안 찍는다.
+                                  전엔 '-' 를 뒀는데, 옆이 금액 칸이라 '없음' 이 아니라
+                                  **마이너스**로 한 번 읽혔다. 칸 너비(78)는 그대로 둔다 —
+                                  글자를 비우더라도 자리가 남아야 위아래 금액이 한 줄로 선다.
+                                  (구두주문·메뉴 편집 쪽은 원래부터 0원이면 안 그렸다) */}
                               <span className="flex-shrink-0 text-[15px] font-light text-[#6A635E]" style={{ width: 78, textAlign: 'right' }}>
-                                {it.extra > 0 ? `+${won(it.extra)}` : '-'}
+                                {it.extra > 0 ? `+${won(it.extra)}` : ''}
                               </span>
                             </Pressable>
                           )
