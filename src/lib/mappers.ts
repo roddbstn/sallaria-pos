@@ -65,6 +65,7 @@ export function mapOrderRow(row: any): Order {
     })),
     menuSubtotal:  row.menu_subtotal ?? undefined,
     deliveryFee:   row.delivery_fee  ?? undefined,
+    deliveryDistanceM: row.delivery_distance_m ?? undefined,
     total:         row.total_amount,
     prepMins:      row.prep_minutes ?? 0,
     acceptedAt:    row.accepted_at ?? undefined,

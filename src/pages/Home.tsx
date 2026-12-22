@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, Fragment } from 'react'
 import { supabase } from '../lib/supabase'
 import { useStore } from '../lib/store-context'
-import { useDeliveryBaseFee } from '../hooks/useDeliveryBaseFee'
+import { useDeliveryTip } from '../hooks/useDeliveryTip'
 import { mapOrderRow } from '../lib/mappers'
 import { won, orderToPayload } from '../lib/ipc'
 import { sortActiveQueue } from '../lib/order-queue'
@@ -43,8 +43,8 @@ let cancelCols = `
 
 export default function Home({ onOpenOrders }: { onOpenOrders?: () => void }) {
   const { storeId, storeName } = useStore()
-  // 배달료를 기본/할증으로 가르는 데 쓴다 (lib/delivery-fee.ts)
-  const deliveryBaseFee = useDeliveryBaseFee(storeId)
+  // 배달료를 기본/할증으로 가르고, 할증이 붙은 거리를 역산하는 데 쓴다 (lib/delivery-fee.ts)
+  const deliveryTip = useDeliveryTip(storeId)
 
   const [active,  setActive]  = useState<Order[]>([])
   const [done,    setDone]    = useState<Order[]>([])
@@ -70,7 +70,7 @@ export default function Home({ onOpenOrders }: { onOpenOrders?: () => void }) {
 
   const SELECT = () => `
     order_code, order_number, account_code, orderer_name, orderer_phone,
-    ordered_at, menu_subtotal, delivery_fee, total_amount, balance_before, balance_after,
+    ordered_at, menu_subtotal, delivery_fee, delivery_distance_m, total_amount, balance_before, balance_after,
     method, status, note, is_deleted, requested_pickup_minutes, prep_minutes, accepted_at, completed_at,
     updated_at,
     delivery_departed_at,${cancelCols}
@@ -343,7 +343,7 @@ export default function Home({ onOpenOrders }: { onOpenOrders?: () => void }) {
               onCancel={() => setConfirmCancel(selected)}
               onReprint={() => handleReprint(selected)}
               busy={busy}
-              deliveryBaseFee={deliveryBaseFee}
+              deliveryTip={deliveryTip}
             />
           ) : (
             <div className="h-full rounded-[14px] bg-canvas-soft flex items-center justify-center">

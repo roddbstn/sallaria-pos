@@ -49,3 +49,39 @@ export function splitDeliveryFee(
   if (baseFee > totalFee)                return null   // 설정이 바뀌었다
   return { base: baseFee, surcharge: totalFee - baseFee }
 }
+
+/**
+ * 할증이 붙은 거리 = **기본거리 초과분**(m). 모르면 null.
+ *
+ * 할증 배달료 옆에 "(+0.7km)" 로 붙는 값이다. 총 거리가 아니라 초과분인 이유:
+ * 이 숫자가 설명해야 하는 건 "얼마나 멀리 갔나"가 아니라 **"왜 할증이 붙었나"**다.
+ * 3.2km 주문에 기본거리가 2.5km 면 할증을 만든 건 그중 700m 뿐이다.
+ *
+ * ⚠️ 거리(orders.delivery_distance_m)와 배달료(orders.delivery_fee)는 주문 시점에
+ *    같은 호출(Edge Function calculate-delivery-fee)이 함께 내놓은 값이라 서로 맞는다.
+ *    하지만 **기본거리는 매장 설정의 '지금 값'**이라, 주문 뒤에 설정을 바꿨으면
+ *    이 초과분은 그 주문의 할증과 어긋난다. splitDeliveryFee 가 같은 이유로
+ *    기본팁이 바뀐 주문에서 null 을 돌려주므로, 둘을 **함께** 쓰면 어긋난 주문에선
+ *    애초에 할증 줄 자체가 안 그려진다.
+ */
+export function surchargeDistanceM(
+  distanceM:     number | null | undefined,
+  baseDistanceM: number | null | undefined,
+): number | null {
+  if (distanceM == null || baseDistanceM == null) return null
+  const extra = distanceM - baseDistanceM
+  return extra > 0 ? extra : null
+}
+
+/**
+ * 초과거리 → "+0.7km".
+ *
+ * 1km 아래도 km 로 적는다. m 로 적으면(+700m) 같은 칸에 "+5.3km" 와 "+700m" 이
+ * 섞여서 어느 쪽이 먼지 한눈에 안 들어온다. 할증 줄은 **단위가 하나**여야 훑힌다.
+ *
+ * 100m 미만은 나오지 않는다 — 할증은 단위거리(100m/500m)를 **채워야** 1칸이 붙고,
+ * 1칸도 안 붙으면 할증이 0 이라 이 줄 자체가 그려지지 않는다.
+ */
+export function formatSurchargeDistance(extraM: number): string {
+  return `+${(extraM / 1000).toFixed(1)}km`
+}

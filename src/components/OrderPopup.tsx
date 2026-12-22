@@ -6,6 +6,8 @@ import { won, orderToPayload, parseNote } from '../lib/ipc'
 import { supabase } from '../lib/supabase'
 import { track } from '../lib/firebase'
 import { useStore } from '../lib/store-context'
+import { useDeliveryTip } from '../hooks/useDeliveryTip'
+import { splitDeliveryFee } from '../lib/delivery-fee'
 import { maskName, maskPhone } from '../lib/mask'
 import { defaultPrepMins, readyClock } from '../lib/pickup-time'
 import { formatKstShortDateTime } from '../lib/datetime'
@@ -40,7 +42,9 @@ const CARD_GAP = 20   // 대기 카드 사이 간격 — Figma엔 없는 우리 
 let lastPrepMins = 15
 
 export default function OrderPopup({ queue, onClose, onApprove, onError }: Props) {
-  const { storeName } = useStore()
+  const { storeName, storeId } = useStore()
+  // 배달료를 기본/할증으로 가르는 데 쓴다 — 홈 상세·주문 상세와 같은 기준
+  const deliveryTip = useDeliveryTip(storeId)
   const [stage,    setStage]    = useState<Stage>('summary')
   const [prepMins, setPrepMins] = useState(lastPrepMins)
   const [reason,   setReason]   = useState('')
@@ -327,10 +331,56 @@ export default function OrderPopup({ queue, onClose, onApprove, onError }: Props
 
                         <div className="h-px bg-[#D9D9D9] my-[26px]" />
 
-                        <div className="flex items-center justify-between">
-                          <span className="text-[17px] font-semibold text-[#1E1E1E]">합계</span>
-                          <span className="text-[20px] font-semibold text-[#1E1E1E]">{won(o.total)}</span>
-                        </div>
+                        {/* 배달 건에서만 금액을 가른다.
+                            포장·내점은 금액과 합계가 같은 수라, 같은 값을 두 줄로 두면
+                            "둘 중 뭐가 받을 돈이지"를 만든다. 그땐 합계 한 줄이 맞다. */}
+                        {(() => {
+                          const fee = o.deliveryFee ?? 0
+                          if (o.method !== '배달' || fee <= 0) {
+                            return (
+                              <div className="flex items-center justify-between">
+                                <span className="text-[17px] font-semibold text-[#1E1E1E]">합계</span>
+                                <span className="text-[20px] font-semibold text-[#1E1E1E]">{won(o.total)}</span>
+                              </div>
+                            )
+                          }
+                          // 메뉴 소계는 **DB 값**을 쓴다(합계 − 배달료로 역산하지 않는다).
+                          // 역산하면 나중에 할인·봉투값 같은 줄이 생기는 순간 조용히 틀린다.
+                          const menuAmount = o.menuSubtotal ?? (o.total - fee)
+                          const feeSplit   = splitDeliveryFee(fee, deliveryTip.baseFee)
+                          return (
+                            <>
+                              <div className="flex items-center justify-between">
+                                <span className="text-[17px] font-semibold text-[#1E1E1E]">금액</span>
+                                <span className="text-[20px] font-semibold text-[#1E1E1E]">{won(menuAmount)}</span>
+                              </div>
+                              <div className="mt-[14px] flex items-center justify-between">
+                                <span className="text-[17px] font-semibold text-[#1E1E1E]">배달료</span>
+                                <span className="text-[20px] font-semibold text-[#1E1E1E]">{won(fee)}</span>
+                              </div>
+                              {/* 기본/할증은 메뉴 옵션과 같은 'ㄴ' 가지로 붙인다 —
+                                  위 배달료에 딸린 내역이지 새 항목이 아니라는 뜻이다.
+                                  설정이 바뀌어 가를 수 없는 주문이면(splitDeliveryFee → null)
+                                  이 두 줄만 빠지고 합계는 그대로 맞다. */}
+                              {feeSplit && feeSplit.surcharge > 0 && (
+                                <div className="mt-[10px] flex flex-col gap-[8px]">
+                                  <div className="flex items-center justify-between">
+                                    <BranchLine small>기본 배달료</BranchLine>
+                                    <span className="text-[13px] font-light text-[#1E1E1E]">{won(feeSplit.base)}</span>
+                                  </div>
+                                  <div className="flex items-center justify-between">
+                                    <BranchLine small>할증 배달료</BranchLine>
+                                    <span className="text-[13px] font-light text-[#1E1E1E]">{won(feeSplit.surcharge)}</span>
+                                  </div>
+                                </div>
+                              )}
+                              <div className="mt-[18px] pt-[16px] border-t border-[#D9D9D9] flex items-center justify-between">
+                                <span className="text-[17px] font-semibold text-[#1E1E1E]">합계</span>
+                                <span className="text-[20px] font-semibold text-[#1E1E1E]">{won(o.total)}</span>
+                              </div>
+                            </>
+                          )
+                        })()}
 
                         {/* 요청사항 / 배달 정보 */}
                         {(() => {

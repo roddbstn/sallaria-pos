@@ -4,6 +4,8 @@ import { won, formatDate, orderToPayload, parseNote } from '../lib/ipc'
 import { supabase } from '../lib/supabase'
 import { mapOrderRow } from '../lib/mappers'
 import { useStore } from '../lib/store-context'
+import { useDeliveryTip } from '../hooks/useDeliveryTip'
+import { splitDeliveryFee } from '../lib/delivery-fee'
 import PeriodCalendarModal from '../components/ui/PeriodCalendarModal'
 import { DataTable, DataTableHead, DataTableRow, DataTableNotice } from '../components/ui/DataTable'
 import DonutChart from '../components/DonutChart'
@@ -296,6 +298,8 @@ export type OrdersTab = '주문내역' | '메뉴별매출' | '거래처별매출
  */
 export default function Orders({ initialTab = '주문내역' }: { initialTab?: OrdersTab } = {}) {
   const { storeName, storeId } = useStore()
+  // 배달료를 기본/할증으로 가르는 데 쓴다 — 홈 상세와 같은 기준(lib/delivery-fee.ts)
+  const deliveryTip = useDeliveryTip(storeId)
   const today = toYMD(new Date())
 
   const [startDate, setStartDate] = useState<string | null>(today)
@@ -361,7 +365,7 @@ export default function Orders({ initialTab = '주문내역' }: { initialTab?: O
       .from('orders')
       .select(`
         order_code, order_number, orderer_name, orderer_phone,
-        ordered_at, total_amount, menu_subtotal, delivery_fee, balance_before, balance_after,
+        ordered_at, total_amount, menu_subtotal, delivery_fee, delivery_distance_m, balance_before, balance_after,
         method, status, note, is_deleted, requested_pickup_minutes, prep_minutes, accepted_at, completed_at,
         accounts ( account_name, account_type ),
         order_items (
@@ -1213,6 +1217,41 @@ export default function Orders({ initialTab = '주문내역' }: { initialTab?: O
                     )}
                   </div>
                 ))}
+                {/* 배달료 — 메뉴가 아니라 별도 줄. 홈 상세·영수증과 같은 규칙.
+                    이 줄이 없을 땐 메뉴 금액을 다 더해도 아래 합계와 안 맞았다
+                    (합계는 배달료가 들어간 orders.total_amount 다). 기본/할증으로
+                    갈라 두면 "왜 9,200원이냐"가 거리 때문이라는 게 설명 없이 읽힌다.
+                    할증이 0 이면 가를 게 없어서 합계 줄만 둔다. */}
+                {selected.method === '배달' && (selected.deliveryFee ?? 0) > 0 && (() => {
+                  const feeSplit = splitDeliveryFee(selected.deliveryFee, deliveryTip.baseFee)
+                  return (
+                    <div className="px-[13px] py-[10px] border-t border-[#E8E4E2]">
+                      <div className="flex justify-between gap-[10px]">
+                        <span className="text-[17px] text-[#1E1E1E]">배달료</span>
+                        <span className="flex-shrink-0 text-[17px] text-[#1E1E1E] tabular-nums">
+                          {won(selected.deliveryFee ?? 0)}
+                        </span>
+                      </div>
+                      {feeSplit && feeSplit.surcharge > 0 && (
+                        <>
+                          <div className="flex justify-between gap-[10px] mt-[4px]">
+                            <span className="text-[15px] font-normal text-[#787878] pl-[12px]">기본 배달료</span>
+                            <span className="flex-shrink-0 text-[15px] font-normal text-[#787878] tabular-nums">
+                              {won(feeSplit.base)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between gap-[10px] mt-[2px]">
+                            <span className="text-[15px] font-normal text-[#787878] pl-[12px]">할증 배달료</span>
+                            <span className="flex-shrink-0 text-[15px] font-normal text-[#787878] tabular-nums">
+                              {won(feeSplit.surcharge)}
+                            </span>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )
+                })()}
+
                 <div className="flex justify-between px-[13px] py-[10px] border-t border-[#E8E4E2] bg-[#F9F9F9]">
                   <span className="text-[17px] font-medium text-[#2C261F]">합계</span>
                   <span className="text-[16px] font-medium text-[#1E1E1E] tabular-nums">{won(selected.total)}</span>

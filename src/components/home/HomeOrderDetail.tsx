@@ -5,7 +5,8 @@ import CopyButton from '../ui/CopyButton'
 import { isKnownCancelReason } from '../../lib/cancel-reason'
 import { pickupClock, pickupLabel } from '../../lib/pickup-time'
 import type { Order } from '../../lib/mock-data'
-import { splitDeliveryFee } from '../../lib/delivery-fee'
+import type { DeliveryTipBasis } from '../../hooks/useDeliveryTip'
+import { splitDeliveryFee, surchargeDistanceM, formatSurchargeDistance } from '../../lib/delivery-fee'
 import ScrollMoreHint from '../ui/ScrollMoreHint'
 import { useRef } from 'react'
 
@@ -41,11 +42,12 @@ function isPriceOption(name: string): boolean {
 }
 
 export default function HomeOrderDetail({
-  order, onNotify, notified, onComplete, onCancel, onReprint, busy, deliveryBaseFee,
+  order, onNotify, notified, onComplete, onCancel, onReprint, busy, deliveryTip,
 }: {
   order:      Order
-  /** 매장이 정해 둔 기본 배달팁 — 배달료를 기본/할증으로 가르는 데 쓴다. 모르면 null */
-  deliveryBaseFee?: number | null
+  /** 매장이 정해 둔 배달팁 기준(기본팁·기본거리) — 배달료를 기본/할증으로 가르고
+   *  할증 거리를 역산하는 데 쓴다. 모르면 각각 null */
+  deliveryTip?: DeliveryTipBasis
   /** 준비 알림 — 손님에게만 알린다. 주문은 목록에 남는다 */
   onNotify:   () => void
   /** 이 세션에서 이미 알림을 보냈나 */
@@ -61,7 +63,9 @@ export default function HomeOrderDetail({
   /** 호버 스크롤이 멈출 자리 — 표 머리글이 맨 위에 서면 거기서부터 읽으면 된다 */
   const menuHeadRef = useRef<HTMLDivElement>(null)
   const isDelivery = order.method === '배달'
-  const feeSplit   = splitDeliveryFee(order.deliveryFee, deliveryBaseFee)
+  const feeSplit   = splitDeliveryFee(order.deliveryFee, deliveryTip?.baseFee)
+  /** 할증을 만든 거리(기본거리 초과분). 옛 주문엔 거리가 없어서 자주 null 이다 */
+  const extraDistM = surchargeDistanceM(order.deliveryDistanceM, deliveryTip?.baseDistanceM)
   const isCancelled = order.status === '취소'
   /**
    * 취소 사유.
@@ -242,7 +246,15 @@ export default function HomeOrderDetail({
                   </span>
                 </div>
                 <div className="flex items-center mt-[2px]">
-                  <span className="flex-1 text-[17px] font-normal text-[#8C8379] pl-[14px]">할증 배달료</span>
+                  <span className="flex-1 text-[17px] font-normal text-[#8C8379] pl-[14px]">
+                    할증 배달료
+                    {/* 할증이 **왜** 붙었는지는 금액만으론 안 읽힌다. 기본거리를 얼마나
+                        넘었는지를 붙이면 "멀어서"가 설명 없이 들어온다.
+                        거리를 모르는 옛 주문(2026-10 이전)에선 이 괄호만 빠진다. */}
+                    {extraDistM != null && (
+                      <span className="text-[#ADADAD]"> ({formatSurchargeDistance(extraDistM)})</span>
+                    )}
+                  </span>
                   <span className="w-[64px]" />
                   <span className="w-[100px] text-right text-[17px] font-normal text-[#8C8379] tabular-nums">
                     {won(feeSplit.surcharge)}

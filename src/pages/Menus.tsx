@@ -1938,7 +1938,7 @@ export default function Menus() {
                             옵션 하나를 품절하면 이 메뉴들에서 다 같이 빠진다. */}
                         <div className="rounded-[8px] bg-[#F2F0EE] text-[15px] leading-relaxed"
                              style={{ margin: '0 12px 8px', padding: '9px 12px' }}>
-                          <span className="font-medium text-[#6A635E]">연결된 메뉴</span>
+                          <span className="font-medium text-[#6A635E]">연결된 메뉴:</span>
                           <span className="text-[#6A635E]">{'  '}</span>
                           <span className="text-ink">
                             {g.usedBy.length > 0 ? g.usedBy.join(', ') : '아직 없음'}

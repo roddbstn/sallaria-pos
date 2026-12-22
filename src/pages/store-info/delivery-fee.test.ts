@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { estimate } from '../../lib/delivery-fee'
+import { estimate, surchargeDistanceM, formatSurchargeDistance } from '../../lib/delivery-fee'
 
 // 이 계산은 **DB 의 calculate_delivery_fee 와 한 글자도 다르면 안 된다.**
 // 설정 화면이 보여준 금액과 손님이 실제로 낸 금액이 어긋나면,
@@ -87,5 +87,36 @@ describe('splitDeliveryFee', () => {
   it('주문 뒤에 기본팁을 올렸으면 null — 음수 할증을 보여주느니 합계만', () => {
     // 3,500원 시절 주문인데 지금 기본팁이 4,000원이면 할증이 -500 이 된다
     expect(splitDeliveryFee(3500, 4000)).toBeNull()
+  })
+})
+
+describe('surchargeDistanceM — 할증을 만든 거리(기본거리 초과분)', () => {
+  it('기본거리 안이면 null — 할증 줄 자체가 안 그려진다', () => {
+    expect(surchargeDistanceM(273, 2500)).toBeNull()
+    expect(surchargeDistanceM(2500, 2500)).toBeNull()   // 경계는 기본거리에 포함
+  })
+
+  it('초과분만 돌려준다 — 총 거리가 아니다', () => {
+    // 행포케 실제 주문 #17201: 7,757m / 기본거리 2,500m
+    expect(surchargeDistanceM(7757, 2500)).toBe(5257)
+    expect(surchargeDistanceM(3200, 2500)).toBe(700)
+  })
+
+  it('거리나 기본거리를 모르면 null — 옛 주문엔 거리가 없다', () => {
+    expect(surchargeDistanceM(null, 2500)).toBeNull()
+    expect(surchargeDistanceM(3200, null)).toBeNull()
+    expect(surchargeDistanceM(undefined, undefined)).toBeNull()
+  })
+})
+
+describe('formatSurchargeDistance — "+0.7km"', () => {
+  it('1km 아래도 km 로 적는다 — 한 칸에 단위가 섞이면 못 훑는다', () => {
+    expect(formatSurchargeDistance(700)).toBe('+0.7km')
+    expect(formatSurchargeDistance(100)).toBe('+0.1km')
+  })
+
+  it('소수 한 자리로 끊는다', () => {
+    expect(formatSurchargeDistance(5257)).toBe('+5.3km')
+    expect(formatSurchargeDistance(1000)).toBe('+1.0km')
   })
 })

@@ -33,6 +33,13 @@ export interface Order {
   menuSubtotal?: number
   /** orders.delivery_fee — 주문 시점에 확정된 배달료(매장별 거리요금제라 상수가 아님) */
   deliveryFee?:  number
+  /**
+   * orders.delivery_distance_m — 매장에서 배달지까지 직선거리(m).
+   *
+   * 배달료와 **같은 호출**(Edge Function calculate-delivery-fee)이 함께 내놓은 값이라
+   * 둘은 서로 맞는다. 옛 주문엔 없다(95건 중 45건만 있다 — 2026-12-17 기준).
+   */
+  deliveryDistanceM?: number
   total:         number
   /** 승인 시 점주가 정한 조리 소요시간(분). orders.prep_minutes */
   prepMins:      number
