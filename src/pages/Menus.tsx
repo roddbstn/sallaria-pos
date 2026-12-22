@@ -1936,10 +1936,15 @@ export default function Menus() {
 
                         {/* 연결된 메뉴 — 이 그룹을 건드리면 어디까지 번지는지 먼저 말한다.
                             옵션 하나를 품절하면 이 메뉴들에서 다 같이 빠진다. */}
-                        <div className="rounded-[8px] bg-[#F2F0EE] text-[15px] leading-relaxed"
+                        <div className="rounded-[8px] bg-[#F2F0EE] text-[15px] leading-relaxed flex items-start gap-[8px]"
                              style={{ margin: '0 12px 8px', padding: '9px 12px' }}>
-                          <span className="font-medium text-[#6A635E]">연결된 메뉴:</span>
-                          <span className="text-[#6A635E]">{'  '}</span>
+                          {/* 라벨을 칸에 넣어 이름 목록과 떼어 놓는다.
+                              전엔 '연결된 메뉴' 와 메뉴 이름들이 같은 크기·같은 줄의 글자라,
+                              이름이 두세 개만 넘어가도 어디까지가 라벨이고 어디부터가
+                              목록인지 눈이 한 번 되짚어야 했다. */}
+                          <span className="flex-shrink-0 rounded-[6px] bg-[#FCFCFC] text-[13px] font-medium text-[#6A635E] px-[8px] py-[2px] mt-[2px]">
+                            연결된 메뉴
+                          </span>
                           <span className="text-ink">
                             {g.usedBy.length > 0 ? g.usedBy.join(', ') : '아직 없음'}
                           </span>
