@@ -33,9 +33,11 @@ const PREP_PRESETS   = [5, 10, 15, 20, 25, 30, 35, 40]
 // 가로로 펼친 한 장짜리 카드. 410(주문 내역) + 구분선 + 330(시간·버튼).
 // 전엔 410 짜리 두 화면을 오갔다 — 승인 → 시간설정 → 접수.
 // POS 최소 폭이 1040 이라(#root min-width) 760 은 넉넉히 들어간다.
-const CARD_W   = 760
+const CARD_W   = 830
 const LEFT_W   = 410  // 638 × 0.643 — 기존 카드 폭 그대로
-const RIGHT_W  = 330
+// 330 → 420. 배달 정보(라벨 + 값 + 복사)가 이 칼럼으로 올라오면서 넓혀야 했다.
+// 330 에서는 '배달요청사항' 라벨만으로 값 자리가 반 이상 먹혔다.
+const RIGHT_W  = 420
 const CARD_GAP = 20   // 대기 카드 사이 간격 — Figma엔 없는 우리 큐 UI 값
 
 // 마지막 승인 소요시간 기억 (세션 내 유지)
@@ -382,55 +384,6 @@ export default function OrderPopup({ queue, onClose, onApprove, onError }: Props
                           )
                         })()}
 
-                        {/* 요청사항 / 배달 정보 */}
-                        {(() => {
-                          const { deliveryAddress, deliveryDetail, deliveryNote, customerNote } = parseNote(o.remarks)
-                          const note = customerNote || (!deliveryAddress ? o.remarks : '')
-                          return (
-                            <>
-                              {note && (
-                                <>
-                                  {/* '가게 요청사항' 라벨은 뺐다. 이 팝업에서 회색 박스에 담긴
-                                      자유 문장은 이것뿐이라 박스 자체가 라벨 역할을 한다
-                                      (홈 상세의 요청사항도 같은 이유로 라벨을 뺐다).
-                                      배달 주소·배달 요청사항은 둘이 나란히 와서 구분이 필요하므로 라벨을 남긴다. */}
-                                  <div className="mt-[32px] rounded-[13px] bg-[#F2F2F2] px-[19px] py-[16px] text-[17px] font-semibold text-[#1E1E1E] leading-[1.5] whitespace-pre-wrap">
-                                    {note}
-                                  </div>
-                                </>
-                              )}
-                              {deliveryAddress && (
-                                <>
-                                  <div className="mt-[32px] text-[15px] font-normal text-[#1E1E1E]">배달 주소</div>
-                                  <div className="mt-[13px] rounded-[13px] bg-[#F2F2F2] px-[19px] py-[16px]">
-                                    <div className="flex items-center justify-between gap-2">
-                                      <span className="text-[15px] font-semibold text-[#1E1E1E] flex-1 min-w-0 truncate">{deliveryAddress}</span>
-                                      <CopyButton text={deliveryAddress} variant="black" />
-                                    </div>
-                                    {deliveryDetail && (
-                                      <div className="mt-[6px] flex items-center justify-between gap-2">
-                                        <span className="text-[13px] font-normal text-[#787878] flex-1 min-w-0 truncate">{deliveryDetail}</span>
-                                        <CopyButton text={deliveryDetail} variant="black" />
-                                      </div>
-                                    )}
-                                    {/* 요청사항도 복사된다 — 주소만 복사되고 '문 앞에 놔주세요'는
-                                        손으로 옮겨 적어야 했다. 배달 기사에게 넘길 땐 둘 다 필요하다.
-                                        주소와 달리 truncate 하지 않는다. 주소는 잘려도 뒤가 짐작되지만
-                                        요청사항은 잘린 뒷부분이 **정작 중요한 말**인 경우가 많다. */}
-                                    {deliveryNote && (
-                                      <div className="mt-[10px] pt-[10px] border-t border-[#D9D9D9] flex items-start justify-between gap-2">
-                                        <span className="text-[13px] font-normal text-[#414141] flex-1 min-w-0 whitespace-pre-wrap break-words">
-                                          {deliveryNote}
-                                        </span>
-                                        <CopyButton text={deliveryNote} variant="black" />
-                                      </div>
-                                    )}
-                                  </div>
-                                </>
-                              )}
-                            </>
-                          )
-                        })()}
                       </div>
                         <ScrollMoreHint targetRef={listRef} />
                       </div>
@@ -443,6 +396,13 @@ export default function OrderPopup({ queue, onClose, onApprove, onError }: Props
                         style={{ width: RIGHT_W }}
                       >
                         <div className="flex-1 overflow-y-auto px-[22px] pt-[24px] pb-[14px] flex flex-col">
+                        {/* 요청사항 · 배달 정보 — **오른쪽 맨 위**.
+                            전엔 왼쪽 합계 아래에 있었다. 그런데 거기는 메뉴가 길면
+                            스크롤 밖으로 밀려나는 자리다. 주소와 '문 앞에 놔주세요'는
+                            접수를 누르기 전에 **반드시** 읽어야 하는 값이라,
+                            버튼과 같은 칼럼에 두고 절대 안 밀리게 한다. */}
+                        <SideInfo order={o} />
+
                         {/* 세로 가운데로 둔다. 위에 붙으면 버튼까지가 멀고, 아래에 붙이면
                             이번엔 헤더와 사이가 비어 떠 보였다. 가운데가 양쪽 다 가깝다.
                             justify-center 가 아니라 my-auto 인 이유: 스크롤 컨테이너에
@@ -652,6 +612,60 @@ function HeaderTimeBox({ order, now }: { order: Order; now: number }) {
     <div className="flex-shrink-0 self-center mx-[14px] rounded-[10px] bg-[#E8E4E2] px-[14px] py-[9px] text-center">
       <div className="text-[13px] font-normal leading-none text-[#2C261F]">{label}</div>
       <div className="mt-[7px] text-[26px] font-bold leading-none text-[#2C261F] tabular-nums">{value}</div>
+    </div>
+  )
+}
+
+/**
+ * 오른쪽 위 — 손님이 남긴 것들(요청사항 · 배달 주소 · 연락 요청).
+ *
+ * 라벨 폭을 고정한다. 값이 세로로 한 줄에 서야 "주소 / 상세 / 요청사항"을
+ * 위아래로 훑을 수 있다 — 라벨이 글자 수대로 흔들리면 값의 시작점도 흔들린다.
+ * (홈 상세의 DeliveryRow 와 같은 규칙이다.)
+ */
+function SideInfo({ order }: { order: Order }) {
+  const { deliveryAddress, deliveryDetail, deliveryNote, customerNote } = parseNote(order.remarks)
+  // 배달 주소가 없는 주문(포장·내점)은 note 전체가 가게 요청사항이다
+  const note = customerNote || (!deliveryAddress ? order.remarks : '')
+  if (!note && !deliveryAddress) return null
+
+  return (
+    <div className="mb-[22px]">
+      {/* '가게 요청사항' 라벨은 안 붙인다. 이 팝업에서 회색 박스에 담긴 자유 문장은
+          이것뿐이라 박스 자체가 라벨 노릇을 한다(홈 상세도 같은 이유로 뺐다). */}
+      {note && (
+        <div className="rounded-[13px] bg-[#F2F2F2] px-[16px] py-[12px] text-[16px] font-semibold text-[#1E1E1E] leading-[1.45] whitespace-pre-wrap">
+          {note}
+        </div>
+      )}
+      {deliveryAddress && (
+        <div className={`rounded-[13px] bg-[#F2F2F2] px-[16px] py-[13px] flex flex-col gap-[7px] ${note ? 'mt-[10px]' : ''}`}>
+          <SideRow label="기본주소" value={deliveryAddress} />
+          {deliveryDetail && <SideRow label="상세주소" value={deliveryDetail} />}
+          {/* 요청사항은 자르지 않는다. 주소는 잘려도 뒤가 짐작되지만, 요청사항은
+              잘린 뒷부분이 **정작 중요한 말**인 경우가 많다("1층 경비실에 맡겨주세요"). */}
+          {deliveryNote && <SideRow label="배달요청사항" value={deliveryNote} wrap />}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** 라벨 · 값 · 복사 한 줄 */
+function SideRow({ label, value, wrap = false }: { label: string; value: string; wrap?: boolean }) {
+  return (
+    <div className="flex items-start gap-[10px]">
+      <span className="flex-shrink-0 text-[14px] font-normal text-[#8C8379] leading-[1.5]" style={{ width: 86 }}>
+        {label}
+      </span>
+      <span className={`flex-1 min-w-0 text-[15px] font-medium text-[#1E1E1E] leading-[1.5] ${wrap ? 'whitespace-pre-wrap break-words' : 'truncate'}`}>
+        {value}
+      </span>
+      {/* 복사 버튼을 **값 글자 첫 줄 높이**의 가운데에 맞춘다 — items-start 라
+          그냥 두면 아이콘이 줄 윗변에 붙어 글자보다 위로 떠 보인다 */}
+      <span className="flex-shrink-0 flex items-center" style={{ height: '1.5em', fontSize: 15 }}>
+        <CopyButton text={value} variant="black" />
+      </span>
     </div>
   )
 }
