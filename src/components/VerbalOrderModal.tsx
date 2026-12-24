@@ -892,15 +892,37 @@ export default function VerbalOrderModal({
                       <button
                         key={menu.code}
                         onClick={() => handleMenuTap(menu)}
-                        className="pressable-soft relative text-left bg-gray-bg hover:bg-gray-100 rounded-xl p-3 transition-colors"
+                        className="pressable-soft relative text-left bg-gray-bg hover:bg-gray-100 rounded-xl p-3 transition-colors flex items-start gap-2.5"
                       >
-                        {inCart > 0 && (
-                          <span className="absolute top-2 right-2 min-w-[20px] h-5 px-1.5 rounded-full bg-[#2C261F] text-white text-[11px] font-bold flex items-center justify-center">
-                            {inCart}
-                          </span>
-                        )}
-                        <div className="text-[13px] font-bold text-ink leading-snug mb-1 pr-6">{menu.name}</div>
-                        <div className="text-[12px] text-gray-text">{won(menu.price)}</div>
+                        {/* 이름·가격은 왼쪽, 사진은 오른쪽 — 전화로 주문을 받아 적을 때
+                            손님이 말하는 건 이름이라 **이름이 먼저 읽혀야** 한다.
+                            사진은 "그 메뉴가 맞나"를 확인하는 보조라 오른쪽이 맞다. */}
+                        <div className="flex-1 min-w-0">
+                          <div className="text-[13px] font-bold text-ink leading-snug mb-1">{menu.name}</div>
+                          <div className="text-[12px] text-gray-text">{won(menu.price)}</div>
+                        </div>
+
+                        {/* 담은 수량 배지는 사진 위 오른쪽 모서리에 올린다.
+                            전엔 카드 오른쪽 위였는데 그 자리를 사진이 가져갔다. */}
+                        <div className="relative flex-shrink-0">
+                          <div className="w-[46px] h-[46px] rounded-lg overflow-hidden bg-[#E8E4E2]">
+                            {menu.imageUrl ? (
+                              /* loading=lazy — '전체' 는 메뉴가 165개까지 간다(침산점).
+                                 한 번에 다 받으면 탭을 누른 뒤 한 박자 멈춘다 */
+                              <img
+                                src={menu.imageUrl} alt="" loading="lazy"
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center text-[18px]">🍽️</div>
+                            )}
+                          </div>
+                          {inCart > 0 && (
+                            <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1.5 rounded-full bg-[#2C261F] text-white text-[11px] font-bold flex items-center justify-center">
+                              {inCart}
+                            </span>
+                          )}
+                        </div>
                       </button>
                     )
                   })}
