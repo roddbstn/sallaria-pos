@@ -43,8 +43,8 @@ const DELIVERY: Order = {
     name: '풀드치킨 타코샐러드', qty: 1, price: 15800,
     options: ['통밀또띠아 추가', '과카몰리 추가'],
     optionDetails: [
-      { name: '통밀또띠아 추가', extraPrice: 800 },
-      { name: '과카몰리 추가',   extraPrice: 2500 },
+      { name: '통밀또띠아 추가', extraPrice: 800,  qty: 1 },
+      { name: '과카몰리 추가',   extraPrice: 2500, qty: 2 },   // 수량 2 — 칸이 제대로 서는지 보려고
     ],
   }],
   menuSubtotal: 15800,
@@ -63,8 +63,12 @@ const PICKUP: Order = {
   orderer: '박서준', phone: '010-1234-5678',
   method: '포장', status: '주문완료',
   items: [
-    { name: '연어 포케', qty: 2, price: 12500, options: ['현미밥', '아보카도 추가'] },
-    { name: '제주 한라봉 에이드', qty: 1, price: 4500, options: [] },
+    { name: '연어 포케', qty: 2, price: 12500, options: ['현미밥', '아보카도 추가'],
+      optionDetails: [
+        { name: '현미밥',       extraPrice: 0,   qty: 1 },
+        { name: '아보카도 추가', extraPrice: 1500, qty: 2 },
+      ] },
+    { name: '제주 한라봉 에이드', qty: 1, price: 4500, options: [], optionDetails: [] },
   ],
   menuSubtotal: 29500, total: 29500,
   prepMins: 0,

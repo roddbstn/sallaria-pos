@@ -59,6 +59,8 @@ export function mapOrderRow(row: any): Order {
       optionDetails: (item.order_item_options ?? []).map((o: any) => ({
         name:       o.option_name,
         extraPrice: o.extra_price ?? 0,
+        // quantity 를 select 에 안 넣은 화면도 있다 — 없으면 1개로 본다
+        qty:        o.quantity ?? 1,
         // flat group_name (view) 또는 join 경로(option_items.option_groups.name) 모두 지원
         groupName:  o.group_name || o.option_items?.option_groups?.name || undefined,
       })),

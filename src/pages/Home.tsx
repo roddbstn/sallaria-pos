@@ -76,7 +76,7 @@ export default function Home({ onOpenOrders }: { onOpenOrders?: () => void }) {
     delivery_departed_at,${cancelCols}
     accounts ( account_name, account_type ),
     order_items ( menu_name, quantity, unit_price, subtotal,
-      order_item_options ( option_name, extra_price ) )
+      order_item_options ( option_name, extra_price, quantity ) )
   `
 
   async function load() {

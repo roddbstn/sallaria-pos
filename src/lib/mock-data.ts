@@ -8,6 +8,8 @@ export interface OrderItemOptionDetail {
   name:       string
   extraPrice: number
   groupName?: string   // option_groups.name (가격(필수) 처리용)
+  /** order_item_options.quantity — 수량 버튼으로 여러 개 담은 옵션. 기본 1 */
+  qty:        number
 }
 
 export interface OrderItem {

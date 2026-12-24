@@ -370,7 +370,7 @@ export default function Orders({ initialTab = '주문내역' }: { initialTab?: O
         accounts ( account_name, account_type ),
         order_items (
           order_item_id, menu_name, quantity, unit_price,
-          order_item_options ( id, option_name, extra_price )
+          order_item_options ( id, option_name, extra_price, quantity )
         )
       `)
       .gte('ordered_at', s)

@@ -3,6 +3,7 @@ import ScrollMoreHint from './ui/ScrollMoreHint'
 import CopyButton from './ui/CopyButton'
 import { type Order } from '../lib/mock-data'
 import { won, orderToPayload, parseNote } from '../lib/ipc'
+import { isPriceOnlyOption } from '../lib/order-options'
 import { supabase } from '../lib/supabase'
 import { track } from '../lib/firebase'
 import { useStore } from '../lib/store-context'
@@ -318,13 +319,37 @@ export default function OrderPopup({ queue, onClose, onApprove, onError }: Props
                                 <div className="w-full h-full flex items-center justify-center text-[28px]">🍽️</div>
                               )}
                             </div>
+                            {/* 수량을 **오른쪽 끝 한 줄로 세운다.**
+                                전엔 메뉴만 '이름 | 2개' 로 이름 뒤에 붙었고 옵션엔 아예 없었다.
+                                그러면 "타코샐러드 2개에 과카몰리는 몇 개지"를 알 수가 없다
+                                — 옵션은 수량 버튼으로 따로 담을 수 있어서 메뉴 수량과 다르다.
+                                오른쪽에 세워 두면 주방이 숫자만 세로로 훑는다.
+
+                                옵션은 optionDetails 로 그린다. options(문자열)는 2개 이상일 때
+                                이름 뒤에 '×2' 를 붙여 두는데, 수량 칸이 따로 생긴 지금
+                                그걸 쓰면 '과카몰리 ×2 ... 2' 로 같은 수를 두 번 말하게 된다.
+                                값이 곧 이름인 옵션('12,500원')은 메뉴값이라 줄로 세우지 않는다. */}
                             <div className="flex-1 min-w-0">
-                              <div className="text-[22px] font-semibold text-[#1E1E1E] truncate">
-                                {item.name} | {item.qty}개
+                              <div className="flex items-start gap-[10px]">
+                                <span className="flex-1 min-w-0 text-[22px] font-semibold text-[#1E1E1E] truncate">
+                                  {item.name}
+                                </span>
+                                <span className="flex-shrink-0 text-[22px] font-semibold text-[#1E1E1E] tabular-nums">
+                                  {item.qty}
+                                </span>
                               </div>
                               <div className="mt-[12px] flex flex-col gap-[10px]">
                                 <BranchLine>{won(item.price)}</BranchLine>
-                                {item.options.map((opt, oi) => <BranchLine key={oi}>{opt}</BranchLine>)}
+                                {(item.optionDetails ?? [])
+                                  .filter(o => !isPriceOnlyOption(o.name, o.extraPrice))
+                                  .map((o, oi) => (
+                                    <div key={oi} className="flex items-start gap-[10px]">
+                                      <span className="flex-1 min-w-0"><BranchLine>{o.name}</BranchLine></span>
+                                      <span className="flex-shrink-0 text-[17px] font-light text-[#1E1E1E] leading-none tabular-nums">
+                                        {o.qty}
+                                      </span>
+                                    </div>
+                                  ))}
                               </div>
                             </div>
                           </div>

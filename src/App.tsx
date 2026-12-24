@@ -60,7 +60,7 @@ const ORDER_SELECT = `
   order_items (
     order_item_id, menu_name, quantity, unit_price,
     menus ( image_url ),
-    order_item_options ( id, option_name, extra_price, option_items ( option_groups ( name ) ) )
+    order_item_options ( id, option_name, extra_price, quantity, option_items ( option_groups ( name ) ) )
   )
 ` as const
 
