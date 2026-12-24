@@ -261,33 +261,30 @@ export default function OrderPopup({ queue, onClose, onApprove, onError }: Props
 
                 <HeaderTimeBox order={o} now={now} />
 
-                <div className="flex-1 min-w-0 pt-[13px] flex flex-col items-end">
-                  {/* 날짜를 시각 왼쪽에 붙인다 — 팝업이 밤새 떠 있거나 여러 장이
-                      쌓이면 "이게 오늘 건가"가 시각만으로는 안 풀린다.
-                      toLocaleTimeString 을 쓰지 않는 이유는 datetime.ts 주석 참고
-                      (매장 PC 표준시가 틀어져 있어도 서버와 같은 값이 나와야 한다). */}
-                  <span className="text-[#FCFCFC] text-[13px] font-normal leading-none">
+                {/* 날짜 · 거래처 · 주문자를 **한 줄로**.
+                    전엔 셋이 위아래로 쌓여 있었다. 왼쪽 주문번호는 이미 한 줄인데
+                    오른쪽만 3층이라 머리가 한쪽으로 무거웠고, 눈이 세 번 멈췄다.
+                    toLocaleTimeString 을 쓰지 않는 이유는 datetime.ts 주석 참고
+                    (매장 PC 표준시가 틀어져 있어도 서버와 같은 값이 나와야 한다).
+
+                    전화번호는 여기서 뺐다 — 오른쪽 배달 정보 표로 내려갔다.
+                    헤더와 표에 같은 번호가 두 번 있을 이유가 없고, 복사할 일이
+                    생기는 자리는 주소가 함께 있는 표 쪽이다. */}
+                <div className="flex-1 min-w-0 flex items-center justify-end gap-[10px] text-[#FCFCFC]">
+                  <span className="flex-shrink-0 text-[17px] font-normal leading-none opacity-80">
                     {formatKstShortDateTime(new Date(o.createdAt))}
                   </span>
+                  <span className="flex-shrink-0 text-[17px] leading-none opacity-50">|</span>
                   {/* 주문자 이름도 가린 채로 — 팝업은 카운터 앞에서 손님에게 그대로 보인다 */}
-                  <span className="mt-[26px] text-[#FCFCFC] text-[22px] font-semibold leading-none flex items-center gap-[7px] max-w-full truncate">
+                  <span className="min-w-0 text-[22px] font-semibold leading-none flex items-center gap-[7px] truncate">
                     {o.accountName === o.orderer ? o.accountName : (
                       <>
                         <span className="truncate">{o.accountName}</span>
-                        <span>|</span>
+                        <span className="flex-shrink-0">|</span>
                         <RevealText value={o.orderer} masked={maskName(o.orderer)} iconSize={17} onDark />
                       </>
                     )}
                   </span>
-                  {o.phone && (
-                    <span className="mt-[3px] flex items-center">
-                      <RevealText
-                        value={o.phone} masked={maskPhone(o.phone)}
-                        className="text-[#D9D9D9] text-[12px] font-normal leading-none" iconSize={11} onDark
-                      />
-                      <CopyButton text={o.phone} variant="gray" />
-                    </span>
-                  )}
                 </div>
               </div>
 
@@ -311,6 +308,16 @@ export default function OrderPopup({ queue, onClose, onApprove, onError }: Props
                         {/* 메뉴 목록 — 메뉴명 | 수량, 그 아래 └ 단가 / └ 옵션 */}
                         {o.items.map((item, i) => (
                           <div key={i} className={`flex gap-[14px] ${i > 0 ? 'mt-[24px]' : ''}`}>
+                            {/* 썸네일 131→84. 메뉴명 **왼쪽**에 둔다 — 오른쪽에 있을 땐
+                                이름 길이에 따라 그림 자리가 들쭉날쭉해서, 메뉴가 여러 개면
+                                그림들이 계단처럼 어긋나 보였다. 왼쪽이면 한 줄로 선다. */}
+                            <div className="w-[84px] h-[84px] rounded-[6px] overflow-hidden flex-shrink-0 bg-[#F2F2F2]">
+                              {item.imageUrl ? (
+                                <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center text-[28px]">🍽️</div>
+                              )}
+                            </div>
                             <div className="flex-1 min-w-0">
                               <div className="text-[22px] font-semibold text-[#1E1E1E] truncate">
                                 {item.name} | {item.qty}개
@@ -319,14 +326,6 @@ export default function OrderPopup({ queue, onClose, onApprove, onError }: Props
                                 <BranchLine>{won(item.price)}</BranchLine>
                                 {item.options.map((opt, oi) => <BranchLine key={oi}>{opt}</BranchLine>)}
                               </div>
-                            </div>
-                            {/* 썸네일 131→84 */}
-                            <div className="w-[84px] h-[84px] rounded-[6px] overflow-hidden flex-shrink-0 bg-[#F2F2F2]">
-                              {item.imageUrl ? (
-                                <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />
-                              ) : (
-                                <div className="w-full h-full flex items-center justify-center text-[28px]">🍽️</div>
-                              )}
                             </div>
                           </div>
                         ))}
@@ -388,11 +387,14 @@ export default function OrderPopup({ queue, onClose, onApprove, onError }: Props
                         <ScrollMoreHint targetRef={listRef} />
                       </div>
 
-                      {/* 오른쪽 — 시간 설정 + 거부/접수.
-                          세로 구분선은 뺐다. 좌우가 하는 일이 이미 다르고(주문 내용 / 처리),
-                          선을 그으면 한 장짜리로 합친 뜻이 도로 반으로 갈린다. */}
+                      {/* 오른쪽 — 손님이 남긴 것 + 시간 설정 + 거부/접수.
+                          세로 구분선을 둔다. 한때 뺐었다 — "좌우가 하는 일이 이미 달라서
+                          선을 그으면 한 장으로 합친 뜻이 도로 갈린다"는 이유였는데,
+                          그땐 오른쪽에 버튼밖에 없어서 빈 여백이 경계 노릇을 했다.
+                          지금은 오른쪽 위에도 글 박스가 들어차서 여백이 사라졌고,
+                          선이 없으니 왼쪽 금액과 오른쪽 주소가 한 덩어리로 붙어 보인다. */}
                       <div
-                        className="flex-shrink-0 flex flex-col"
+                        className="flex-shrink-0 flex flex-col border-l border-[#E9E6E3]"
                         style={{ width: RIGHT_W }}
                       >
                         <div className="flex-1 overflow-y-auto px-[22px] pt-[24px] pb-[14px] flex flex-col">
@@ -615,7 +617,7 @@ function SideInfo({ order }: { order: Order }) {
   const { deliveryAddress, deliveryDetail, deliveryNote, customerNote } = parseNote(order.remarks)
   // 배달 주소가 없는 주문(포장·내점)은 note 전체가 가게 요청사항이다
   const note = customerNote || (!deliveryAddress ? order.remarks : '')
-  if (!note && !deliveryAddress) return null
+  if (!note && !deliveryAddress && !order.phone) return null
 
   return (
     <div className="mb-[22px]">
@@ -626,9 +628,13 @@ function SideInfo({ order }: { order: Order }) {
           {note}
         </div>
       )}
-      {deliveryAddress && (
+      {(order.phone || deliveryAddress) && (
         <div className={`rounded-[13px] bg-[#F2F2F2] px-[16px] py-[13px] flex flex-col gap-[7px] ${note ? 'mt-[10px]' : ''}`}>
-          <SideRow label="기본주소" value={deliveryAddress} />
+          {/* 전화번호는 가린 채로 둔다 — 팝업은 카운터 앞에서 손님에게 그대로 보이는
+              화면이라, 앞사람 번호가 뒷사람 눈에 띄면 안 된다. 눌러서 펴 볼 수 있고
+              복사는 가린 상태에서도 **진짜 값**이 복사된다(RevealText · CopyButton). */}
+          {order.phone && <SideRow label="전화번호" value={order.phone} masked={maskPhone(order.phone)} />}
+          {deliveryAddress && <SideRow label="기본주소" value={deliveryAddress} />}
           {deliveryDetail && <SideRow label="상세주소" value={deliveryDetail} />}
           {/* 요청사항은 자르지 않는다. 주소는 잘려도 뒤가 짐작되지만, 요청사항은
               잘린 뒷부분이 **정작 중요한 말**인 경우가 많다("1층 경비실에 맡겨주세요"). */}
@@ -639,15 +645,16 @@ function SideInfo({ order }: { order: Order }) {
   )
 }
 
-/** 라벨 · 값 · 복사 한 줄 */
-function SideRow({ label, value, wrap = false }: { label: string; value: string; wrap?: boolean }) {
+/** 라벨 · 값 · 복사 한 줄. masked 를 주면 가린 채 보여주고 눌러서 편다 */
+function SideRow({ label, value, masked, wrap = false }: { label: string; value: string; masked?: string; wrap?: boolean }) {
+  const valueCls = `text-[15px] font-medium text-[#1E1E1E] leading-[1.5] ${wrap ? 'whitespace-pre-wrap break-words' : 'truncate'}`
   return (
     <div className="flex items-start gap-[10px]">
       <span className="flex-shrink-0 text-[14px] font-normal text-[#8C8379] leading-[1.5]" style={{ width: 86 }}>
         {label}
       </span>
-      <span className={`flex-1 min-w-0 text-[15px] font-medium text-[#1E1E1E] leading-[1.5] ${wrap ? 'whitespace-pre-wrap break-words' : 'truncate'}`}>
-        {value}
+      <span className={`flex-1 min-w-0 ${masked ? 'flex items-center' : valueCls}`}>
+        {masked ? <RevealText value={value} masked={masked} className={valueCls} iconSize={13} /> : value}
       </span>
       {/* 복사 버튼을 **값 글자 첫 줄 높이**의 가운데에 맞춘다 — items-start 라
           그냥 두면 아이콘이 줄 윗변에 붙어 글자보다 위로 떠 보인다 */}

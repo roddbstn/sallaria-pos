@@ -1,13 +1,17 @@
 import { describe, it, expect } from 'vitest'
 import { estimate, surchargeDistanceM, formatSurchargeDistance } from '../../lib/delivery-fee'
 
-// 이 계산은 **DB 의 calculate_delivery_fee 와 한 글자도 다르면 안 된다.**
+// 이 계산은 **실제로 돈을 매기는 쪽과 한 글자도 다르면 안 된다.**
 // 설정 화면이 보여준 금액과 손님이 실제로 낸 금액이 어긋나면,
 // 점주는 "4,500원이라더니 왜 4,600원을 받았냐"는 전화를 받는다.
 //
-// DB 쪽 규칙(0068_delivery_fee_by_distance.sql):
-//   거리 <= 기본거리            → 기본팁
-//   아니면 ceil(초과 / 단위거리) → 기본팁 + 칸수 × 단위팁
+// 돈을 매기는 규칙(Edge Function calculate-delivery-fee · DB create_order, 둘 다 같다):
+//   거리 <= 기본거리             → 기본팁
+//   아니면 floor(초과 / 단위거리) → 기본팁 + 칸수 × 단위팁
+//   → **채운 칸만 받는다.** 반 칸은 공짜다.
+//
+// 2026-12-24 까지 이 파일은 ceil 을 기대했다. DB 함수 calculate_delivery_fee 가
+// ceil 이라 그걸 기준으로 삼았는데, 그 함수는 아무 데서도 안 불린다.
 //
 // 기본값은 기본거리 1500m · 기본팁 4000원 · 단위 100m · 단위팁 100원.
 
@@ -20,15 +24,16 @@ describe('estimate — 거리별 배달팁', () => {
     expect(estimate(1500, T)).toBe(4000)   // 경계는 **포함**이다 (<=)
   })
 
-  it('기본 거리를 1m 만 넘겨도 한 칸 붙는다', () => {
-    // ceil(1/100) = 1 — 0.01칸이 아니라 한 칸이다. 올림이라서.
-    expect(estimate(1501, T)).toBe(4100)
+  it('기본 거리를 1m 넘긴 정도로는 할증이 안 붙는다', () => {
+    // floor(1/100) = 0 — 한 칸을 **채워야** 받는다
+    expect(estimate(1501, T)).toBe(4000)
+    expect(estimate(1599, T)).toBe(4000)
   })
 
   it('단위 경계에서 칸이 넘어간다', () => {
-    expect(estimate(1600, T)).toBe(4100)   // ceil(100/100) = 1
-    expect(estimate(1601, T)).toBe(4200)   // ceil(101/100) = 2
-    expect(estimate(1700, T)).toBe(4200)
+    expect(estimate(1600, T)).toBe(4100)   // floor(100/100) = 1
+    expect(estimate(1699, T)).toBe(4100)   // floor(199/100) = 1 — 반 칸은 공짜
+    expect(estimate(1700, T)).toBe(4200)   // floor(200/100) = 2
   })
 
   it('2km · 3km · 5km', () => {
@@ -41,8 +46,9 @@ describe('estimate — 거리별 배달팁', () => {
   it('기본거리 1km · 할증 300원', () => {
     const t = { baseDistanceM: 1000, baseFee: 3000, tierDistanceM: 100, tierFee: 300 }
     expect(estimate(1000, t)).toBe(3000)
-    expect(estimate(1001, t)).toBe(3300)   // ceil(1/100) = 1
-    expect(estimate(2000, t)).toBe(6000)   // ceil(1000/100) = 10 → 3000 + 3000
+    expect(estimate(1001, t)).toBe(3000)   // floor(1/100) = 0 — 한 칸을 못 채웠다
+    expect(estimate(1100, t)).toBe(3300)   // floor(100/100) = 1
+    expect(estimate(2000, t)).toBe(6000)   // floor(1000/100) = 10 → 3000 + 3000
   })
 
   it('기본거리 3km 로 올리면 그 안쪽은 전부 기본팁', () => {

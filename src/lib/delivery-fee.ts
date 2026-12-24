@@ -4,10 +4,17 @@
  * 매장마다 "기본거리까지는 기본팁, 그 뒤로는 단위거리마다 단위팁"을 정해 둔다
  * (stores.delivery_tip_*). 그래서 배달료는 **상수가 아니다.**
  *
- * ⚠️ 이 규칙은 **DB 의 calculate_delivery_fee 와 한 글자도 다르면 안 된다**
- *    (0068_delivery_fee_by_distance.sql). 화면이 보여준 금액과 손님이 실제로 낸
- *    금액이 어긋나면 점주는 "4,500원이라더니 왜 4,600원을 받았냐"는 전화를 받는다.
- *    delivery-fee.test.ts 가 그걸 지킨다.
+ * ⚠️ 이 규칙은 **실제로 돈을 매기는 쪽과 한 글자도 다르면 안 된다.** 화면이 보여준
+ *    금액과 손님이 낸 금액이 어긋나면 점주는 "4,500원이라더니 왜 4,600원을
+ *    받았냐"는 전화를 받는다. delivery-fee.test.ts 가 그걸 지킨다.
+ *
+ *    돈을 매기는 곳은 두 군데이고 **둘 다 버림(floor)** 이다:
+ *      · Edge Function calculate-delivery-fee (주소 입력 즉시 손님에게 보여주는 값)
+ *      · DB create_order (주문 저장 직전 서버측 재검증)
+ *    DB 함수 calculate_delivery_fee 는 올림(ceil)이지만 **아무 데서도 안 부른다**
+ *    (2026-12-24 확인 — 부르는 건 역시 안 쓰이는 get_delivery_fee_estimate 뿐).
+ *    여기도 2026-12-24 까지 올림이었다. 쓰이는 데가 테스트뿐이라 손님 돈에는
+ *    닿지 않았지만, 미리보기에 연결하는 순간 조용히 틀릴 자리였다.
  */
 
 export interface Tip {
@@ -22,11 +29,16 @@ export const TIP_DEFAULTS: Tip = {
   tierDistanceM: 100,  tierFee: 100,
 }
 
-/** 거리 → 배달팁 */
+/**
+ * 거리 → 배달팁.
+ *
+ * 초과분은 **버린다**(floor) — 단위거리를 채운 만큼만 받는다.
+ * 예: 기본 1,500m / 100m당 100원일 때 1,550m 는 반 칸이라 할증 0원.
+ */
 export function estimate(distanceM: number, t: Tip): number {
   if (distanceM <= t.baseDistanceM) return t.baseFee
   if (t.tierDistanceM <= 0) return t.baseFee
-  const tiers = Math.ceil((distanceM - t.baseDistanceM) / t.tierDistanceM)
+  const tiers = Math.floor((distanceM - t.baseDistanceM) / t.tierDistanceM)
   return t.baseFee + tiers * t.tierFee
 }
 
