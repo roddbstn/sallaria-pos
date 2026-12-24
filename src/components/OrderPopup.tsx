@@ -365,8 +365,8 @@ export default function OrderPopup({ queue, onClose, onApprove, onError }: Props
                           if (o.method !== '배달' || fee <= 0) {
                             return (
                               <div className="flex items-center justify-between">
-                                <span className="text-[17px] font-semibold text-[#1E1E1E]">합계</span>
-                                <span className="text-[20px] font-semibold text-[#1E1E1E]">{won(o.total)}</span>
+                                <span className="text-[22px] font-semibold text-[#1E1E1E]">합계</span>
+                                <span className="text-[26px] font-semibold text-[#1E1E1E]">{won(o.total)}</span>
                               </div>
                             )
                           }
@@ -400,9 +400,12 @@ export default function OrderPopup({ queue, onClose, onApprove, onError }: Props
                                   </div>
                                 </div>
                               )}
+                              {/* 합계만 한 단 키운다(22/26). 위의 금액·배달료와 같은 크기였는데,
+                                  그러면 세 줄이 같은 무게라 **지금 받을 돈이 어느 줄인지**가
+                                  한눈에 안 잡혔다. 금액·배달료는 합계를 설명하는 내역이다. */}
                               <div className="mt-[18px] pt-[16px] border-t border-[#D9D9D9] flex items-center justify-between">
-                                <span className="text-[17px] font-semibold text-[#1E1E1E]">합계</span>
-                                <span className="text-[20px] font-semibold text-[#1E1E1E]">{won(o.total)}</span>
+                                <span className="text-[22px] font-semibold text-[#1E1E1E]">합계</span>
+                                <span className="text-[26px] font-semibold text-[#1E1E1E]">{won(o.total)}</span>
                               </div>
                             </>
                           )
@@ -475,9 +478,13 @@ export default function OrderPopup({ queue, onClose, onApprove, onError }: Props
                         {/* 스테퍼 — −가 왼쪽, +가 오른쪽.
                             Figma 는 반대였는데, 수를 왼쪽부터 읽는 자리에서 왼쪽이 +면
                             늘리려다 줄이는 일이 생긴다. 계산기·수량 버튼의 관례를 따른다. */}
-                        <div className="flex items-center justify-between px-[51px]">
+                        {/* ± 를 숫자 **양옆에 붙인다.** 전엔 justify-between 으로 칼럼
+                            양 끝에 밀어 놨는데, 오른쪽 칼럼이 420 으로 넓어지면서 버튼과
+                            숫자가 손가락 한 뼘씩 떨어졌다. 한 덩어리로 보여야 '이 수를
+                            올리고 내리는 버튼'으로 읽힌다. */}
+                        <div className="flex items-center justify-center gap-[20px]">
                           <StepBtn onClick={() => setPrepMins(p => Math.max(1, p - 1))} kind="minus" />
-                          <span className="text-[31px] font-semibold text-[#1E1E1E] leading-none tabular-nums">
+                          <span className="text-[31px] font-semibold text-[#1E1E1E] leading-none tabular-nums w-[96px] text-center">
                             {prepMins}분
                           </span>
                           <StepBtn onClick={() => setPrepMins(p => Math.min(90, p + 1))} kind="plus" />
@@ -488,7 +495,7 @@ export default function OrderPopup({ queue, onClose, onApprove, onError }: Props
                             5+3으로 깨진다 — Figma 좌표(폭 57 · 간격 10 · 총 258 가운데정렬) 그대로 그리드로 박는다 */}
                         {/* mb-[10px] — 안내 박스를 뺐더니 칩이 거부·접수 버튼에 바로 붙었다.
                             터치 POS 라 두 덩어리가 닿아 있으면 40분을 누르려다 접수가 눌린다. */}
-                        <div className="mt-[39px] mb-[10px] grid grid-cols-4 gap-x-[10px] gap-y-[12px] w-[258px] mx-auto">
+                        <div className="mt-[20px] mb-[10px] grid grid-cols-4 gap-x-[10px] gap-y-[12px] w-[258px] mx-auto">
                           {PREP_PRESETS.map(mins => (
                             <button
                               key={mins}
