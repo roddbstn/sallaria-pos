@@ -46,9 +46,15 @@ import { type Order } from './lib/mock-data'
 import { mapOrderRow } from './lib/mappers'
 
 // ── 주문 SELECT 쿼리 (Realtime / 폴링 / IPC 공용) ────────────────────────────
+// ⚠️ menu_subtotal · delivery_fee · delivery_distance_m 을 **빠뜨리지 말 것.**
+// 팝업이 배달료를 '금액 / 배달료(기본·할증) / 합계'로 가르는 데 쓴다. 전엔 셋 다
+// 없어서 o.deliveryFee 가 undefined → 가를 수 없어 합계 한 줄로만 떨어졌다.
+// total_amount 만 있으면 숫자가 맞아 보여서 **빠진 걸 눈으로 못 잡는다**
+// (홈·주문 화면은 각자 select 에 들어 있어서 거긴 멀쩡했다).
 const ORDER_SELECT = `
   order_number, order_code, orderer_name, orderer_phone,
-  ordered_at, total_amount, balance_before, balance_after,
+  ordered_at, menu_subtotal, delivery_fee, delivery_distance_m,
+  total_amount, balance_before, balance_after,
   method, status, note, requested_pickup_minutes,
   accounts ( account_name ),
   order_items (
