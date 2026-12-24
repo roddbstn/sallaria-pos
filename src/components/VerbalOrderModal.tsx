@@ -627,10 +627,14 @@ export default function VerbalOrderModal({
           {step > 1 && (
             <button
               onClick={() => { setStep(s => (s - 1) as VerbalStep); setErrorMsg('') }}
-              className="pressable-soft flex-shrink-0 w-8 h-8 -ml-1 rounded-lg flex items-center justify-center text-[#6A635E] hover:bg-gray-bg transition-colors"
+              /* 32 → 42px. 터치 POS 에서 32px 은 손가락 끝보다 작아서, 전화를 받으며
+                 한 손으로 누를 때 빗나가 바깥이 눌렸다 — 바깥 클릭은 '구두주문을
+                 그만하시겠습니까' 를 띄우므로 빗나간 값이 비싸다. 옆 검색창 높이(38)
+                 보다 살짝 크게 잡아 헤더에서 먼저 눈에 걸리게 했다. */
+              className="pressable-soft flex-shrink-0 w-[42px] h-[42px] -ml-2 rounded-lg flex items-center justify-center text-[#6A635E] hover:bg-gray-bg transition-colors"
               aria-label="이전 단계로"
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <polyline points="15 18 9 12 15 6" />
               </svg>
             </button>
