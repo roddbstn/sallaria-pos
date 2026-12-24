@@ -338,8 +338,11 @@ export default function OrderPopup({ queue, onClose, onApprove, onError }: Props
                                   {item.qty}
                                 </span>
                               </div>
+                              {/* 단가 줄은 뺐다. 바로 아래 '금액'이 같은 수를 들고 있어서
+                                  한 건짜리 주문에선 같은 값이 두 번 찍혔고, 수량 칸이 생긴
+                                  지금은 옵션 줄만 숫자를 들고 서 있는 게 더 깔끔하다.
+                                  메뉴별 단가는 주문 상세·영수증에 그대로 남아 있다. */}
                               <div className="mt-[12px] flex flex-col gap-[10px]">
-                                <BranchLine>{won(item.price)}</BranchLine>
                                 {(item.optionDetails ?? [])
                                   .filter(o => !isPriceOnlyOption(o.name, o.extraPrice))
                                   .map((o, oi) => (
