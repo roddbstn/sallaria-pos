@@ -403,12 +403,16 @@ export default function OrderPopup({ queue, onClose, onApprove, onError }: Props
                             버튼과 같은 칼럼에 두고 절대 안 밀리게 한다. */}
                         <SideInfo order={o} />
 
-                        {/* 세로 가운데로 둔다. 위에 붙으면 버튼까지가 멀고, 아래에 붙이면
-                            이번엔 헤더와 사이가 비어 떠 보였다. 가운데가 양쪽 다 가깝다.
-                            justify-center 가 아니라 my-auto 인 이유: 스크롤 컨테이너에
+                        {/* 시간 고르는 영역은 **칼럼 맨 아래**, 거부·접수 버튼 바로 위에 붙인다.
+                            위의 요청사항·주소는 '읽는 것'이고 여기부터는 '누르는 것'이라,
+                            손이 가는 것들끼리 모아 두면 시선이 위에서 아래로 한 번만 흐른다.
+                            전엔 가운데(my-auto)였는데 그러면 주소 박스와 스테퍼 사이가
+                            떠서 둘 다 어중간한 자리에 있었다.
+
+                            justify-end 가 아니라 mt-auto 인 이유: 스크롤 컨테이너에
                             justify-* 를 주면 내용이 넘칠 때 **위쪽이 잘린 채 스크롤로도
                             못 올라간다.** margin auto 는 넘치는 순간 0으로 풀려서 그 문제가 없다. */}
-                        <div className="my-auto">
+                        <div className="mt-auto">
                         {/* 손님 기준 결과를 맨 위에 — 아래 스테퍼·칩은 "분"만 다루지만
                             점주가 실제로 판단할 때 필요한 건 몇 시에 가져가느냐다.
                             스테퍼를 돌리면 분과 시각이 같이 움직인다. */}
@@ -455,7 +459,9 @@ export default function OrderPopup({ queue, onClose, onApprove, onError }: Props
                         {/* 프리셋 칩 4×2 */}
                         {/* 4열 × 2행 고정. flex-wrap 으로 두면 폭이 358이라 한 줄에 5개가 들어가
                             5+3으로 깨진다 — Figma 좌표(폭 57 · 간격 10 · 총 258 가운데정렬) 그대로 그리드로 박는다 */}
-                        <div className="mt-[39px] grid grid-cols-4 gap-x-[10px] gap-y-[12px] w-[258px] mx-auto">
+                        {/* mb-[10px] — 안내 박스를 뺐더니 칩이 거부·접수 버튼에 바로 붙었다.
+                            터치 POS 라 두 덩어리가 닿아 있으면 40분을 누르려다 접수가 눌린다. */}
+                        <div className="mt-[39px] mb-[10px] grid grid-cols-4 gap-x-[10px] gap-y-[12px] w-[258px] mx-auto">
                           {PREP_PRESETS.map(mins => (
                             <button
                               key={mins}
@@ -469,24 +475,6 @@ export default function OrderPopup({ queue, onClose, onApprove, onError }: Props
                           ))}
                         </div>
 
-                        {/* Figma 557:4367 — 회색 안내 박스 한 개.
-                            "몇 분"만 말하면 점주가 머릿속으로 시계를 더해야 해서 시각을 같이 적는다.
-                            스테퍼를 돌리면 분과 시각이 같이 움직인다. */}
-                        {/* 여기가 스테퍼를 따라 움직이는 줄이다.
-                            스테퍼 값(prepMins)이 **그대로** 손님에게 간다
-                            (handleApprove 의 notify 주석 참고). 전엔 max(주방, 손님요청)
-                            이라 고른 값과 안내되는 값이 달랐고, 그 차이를 해명하는 줄을
-                            아래에 한 줄 더 달아야 했다. 지금은 달 게 없다. */}
-                        {(() => {
-                          const notify = prepMins
-                          return (
-                            <div className="mt-[20px] rounded-[13px] bg-[#F2F2F2] px-[19px] py-[14px] min-h-[57px] flex flex-col justify-center">
-                              <div className="text-[15px] font-semibold text-[#1E1E1E]">
-                                [{notify}분 뒤 {o.method === '배달' ? '배달출발' : '준비완료'}]로 안내돼요
-                              </div>
-                            </div>
-                          )
-                        })()}
                         </div>
                       </div>
 
