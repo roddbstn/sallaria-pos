@@ -22,8 +22,13 @@ import QrPreview from '../components/menu/QrPreview'
  * 어제 품절해 둔 셋을 찾으려면 분류를 하나씩 열어 가며 눈으로 훑어야 했다.
  * 아침에 "뭐가 막혀 있더라"를 확인하는 게 하루 첫 일인데 그게 제일 느렸다.
  *
- * 그래서 이 화면의 기본값은 **품절·숨김만 보기**다. 판매중은 애초에 들어오지 않는다
- * (그건 메뉴 화면이 하는 일이다).
+ * 기본값은 **전 메뉴 보기**다. 거르개(품절·숨김)를 둘 다 끈 상태가 '전체'이고,
+ * 켜는 만큼 좁혀진다 — 품절만, 숨김만, 또는 둘 다.
+ *
+ * 전엔 품절·숨김만 받아 왔다(서버에서 걸러서). 그러면 **막을 것을 여기서 못 막았다** —
+ * 재료가 떨어졌을 때 메뉴 화면으로 건너가 찾아서 품절을 걸고 다시 돌아와야 했다.
+ * 작업 바(숨김·당일품절·품절)는 처음부터 양방향이었는데 정작 걸 대상이 목록에
+ * 없었던 셈이다. 이제 여기서 걸고 여기서 푼다.
  */
 
 type Kind = 'menu' | 'option'
@@ -43,9 +48,11 @@ export default function SoldOutHidden() {
   const { storeId } = useStore()
   const [kind,    setKind]    = useState<Kind>('menu')
   const [search,  setSearch]  = useState('')
-  // 두 조건은 **OR** 다. 품절이면서 숨김인 것도 있어서 둘 다 끄면 볼 게 없다.
-  const [showSoldOut, setShowSoldOut] = useState(true)
-  const [showHidden,  setShowHidden]  = useState(true)
+  // 거르개. **둘 다 꺼진 상태가 '전체'**다 — 아무것도 안 고르면 안 거른다.
+  // 켜진 것끼리는 OR: 품절이면서 숨김인 메뉴도 있어서 AND 로 묶으면 둘 다 켰을 때
+  // 오히려 목록이 비어 버린다.
+  const [showSoldOut, setShowSoldOut] = useState(false)
+  const [showHidden,  setShowHidden]  = useState(false)
   const [checked, setChecked] = useState<Set<string>>(new Set())
   const [menuRows,   setMenuRows]   = useState<Row[]>([])
   const [optionRows, setOptionRows] = useState<Row[]>([])
@@ -68,13 +75,13 @@ export default function SoldOutHidden() {
     if (!storeId) return
     setLoading(true)
 
-    // 메뉴 — 품절이거나 숨김인 것만 서버에서 거른다. 160개를 다 받아 와서 거르면
-    // 느린 매장 PC 에서 첫 그림이 눈에 띄게 늦다.
+    // 메뉴 — **전부** 받는다. 기본 화면이 '전체'라 서버에서 거르면 거르개를 끌 때
+    // 다시 받아 와야 하고, 그 사이 목록이 한 번 비었다 찬다.
+    // 침산점 기준 165행 · 한 줄에 7컬럼이라 매장 PC 에서도 체감되지 않는다.
     const { data: menus } = await supabase
       .from('menus')
       .select('id, name, base_price, is_sold_out, sold_out_until, is_hidden, categories ( name )')
       .eq('store_id', storeId)
-      .or('is_sold_out.eq.true,is_hidden.eq.true')
       .order('name')
 
     setMenuRows((menus ?? []).map((m: any) => ({
@@ -97,7 +104,6 @@ export default function SoldOutHidden() {
     const opts: Row[] = []
     for (const g of (groups ?? []) as any[]) {
       for (const it of (g.option_items ?? [])) {
-        if (!it.is_sold_out && !it.is_hidden) continue
         opts.push({
           id:           it.id,
           name:         it.name,
@@ -123,8 +129,10 @@ export default function SoldOutHidden() {
 
   const shown = useMemo(() => {
     const q = normSearch(search)
+    // 하나도 안 켰으면 상태로는 안 거른다(= 전 메뉴). 검색은 그대로 걸린다.
+    const filtering = showSoldOut || showHidden
     return rows.filter(r => {
-      if (!(showSoldOut && r.soldOut) && !(showHidden && r.hidden)) return false
+      if (filtering && !(showSoldOut && r.soldOut) && !(showHidden && r.hidden)) return false
       if (q && !normSearch(r.name).includes(q) && !normSearch(r.group).includes(q)) return false
       return true
     })
@@ -148,8 +156,8 @@ export default function SoldOutHidden() {
     const table = kind === 'menu' ? 'menus' : 'option_items'
     await Promise.all(ids.map(id => supabase.from(table).update(bulkPatch(action)).eq('id', id)))
     setChecked(new Set())
-    // 풀린 것은 이 화면의 대상이 아니게 되므로 **다시 읽어** 목록에서 빼낸다.
-    // 로컬에서 고쳐 끼우면 "방금 푼 메뉴가 아직 품절 목록에 있는" 상태가 된다.
+    // 다시 읽는다. 거르개를 켜 둔 상태라면 방금 푼 것이 목록에서 빠져야 하고,
+    // '전체' 라면 그 자리에 배지만 사라진 채 남아야 한다 — 어느 쪽이든 서버 값이 기준이다.
     await load()
     flash(
       action === 'unsoldOut'    ? `${ids.length}개를 판매중으로 바꿨어요`
@@ -237,9 +245,10 @@ export default function SoldOutHidden() {
           <div className="text-[17px] text-[#ADADAD]" style={{ paddingTop: 30 }}>
             {normSearch(search)
               ? `'${search.trim()}' 에 맞는 ${label}이 없어요`
-              : !showSoldOut && !showHidden
-                ? '품절·숨김 중 하나는 켜 두세요'
-                : `지금 품절·숨김된 ${label}이 없어요`}
+              : showSoldOut && !showHidden ? `지금 품절된 ${label}이 없어요`
+              : !showSoldOut && showHidden ? `지금 숨긴 ${label}이 없어요`
+              : showSoldOut && showHidden  ? `지금 품절·숨김된 ${label}이 없어요`
+              :                              `등록된 ${label}이 없어요`}
           </div>
         ) : groups.map(g => {
           const ids = g.items.map(r => r.id)
