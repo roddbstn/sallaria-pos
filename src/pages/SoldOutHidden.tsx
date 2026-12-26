@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { useStore } from '../lib/store-context'
 import { won } from '../lib/ipc'
@@ -11,6 +11,7 @@ import { TOAST_BOX } from '../components/BottomToast'
 import LoadingBlock from '../components/ui/LoadingBlock'
 import SearchField from '../components/ui/SearchField'
 import QrPreview from '../components/menu/QrPreview'
+import GroupRail from '../components/menu/GroupRail'
 
 /**
  * 품절·숨김 화면.
@@ -39,6 +40,10 @@ interface Row {
   price:    number
   /** 메뉴면 분류명, 옵션이면 옵션그룹명 */
   group:    string
+  /** 그룹 정렬 키 — categories.display_order / option_groups.display_order */
+  groupOrder: number
+  /** 그룹 안 정렬 키 — menus.display_order / option_items.display_order */
+  itemOrder:  number
   soldOut:  boolean
   soldOutUntil: string | null
   hidden:   boolean
@@ -66,6 +71,9 @@ export default function SoldOutHidden() {
    */
   const [previewKey, setPreviewKey] = useState(0)
 
+  /** 목차 레일이 움직일 스크롤 컨테이너 */
+  const listRef = useRef<HTMLDivElement>(null)
+
   function flash(msg: string) {
     setToast(msg)
     setTimeout(() => setToast(null), 2200)
@@ -80,15 +88,18 @@ export default function SoldOutHidden() {
     // 침산점 기준 165행 · 한 줄에 7컬럼이라 매장 PC 에서도 체감되지 않는다.
     const { data: menus } = await supabase
       .from('menus')
-      .select('id, name, base_price, is_sold_out, sold_out_until, is_hidden, categories ( name )')
+      .select('id, name, base_price, display_order, is_sold_out, sold_out_until, is_hidden, categories ( name, display_order )')
       .eq('store_id', storeId)
-      .order('name')
+      .order('display_order')
 
     setMenuRows((menus ?? []).map((m: any) => ({
       id:           m.id,
       name:         m.name,
       price:        m.base_price ?? 0,
       group:        m.categories?.name ?? '미분류',
+      // 분류가 없는 메뉴('미분류')는 맨 뒤로 — 분류 순서 사이에 끼면 자리가 들쭉날쭉하다
+      groupOrder:   m.categories?.display_order ?? Number.MAX_SAFE_INTEGER,
+      itemOrder:    m.display_order ?? Number.MAX_SAFE_INTEGER,
       soldOut:      m.is_sold_out ?? false,
       soldOutUntil: m.sold_out_until ?? null,
       hidden:       m.is_hidden ?? false,
@@ -97,9 +108,9 @@ export default function SoldOutHidden() {
     // 옵션 — option_items 는 store_id 가 없다. 옵션그룹을 거쳐야 매장이 정해진다.
     const { data: groups } = await supabase
       .from('option_groups')
-      .select('name, option_items ( id, name, extra_price, is_sold_out, sold_out_until, is_hidden )')
+      .select('name, display_order, option_items ( id, name, extra_price, display_order, is_sold_out, sold_out_until, is_hidden )')
       .eq('store_id', storeId)
-      .order('name')
+      .order('display_order')
 
     const opts: Row[] = []
     for (const g of (groups ?? []) as any[]) {
@@ -109,6 +120,8 @@ export default function SoldOutHidden() {
           name:         it.name,
           price:        it.extra_price ?? 0,
           group:        g.name,
+          groupOrder:   g.display_order ?? Number.MAX_SAFE_INTEGER,
+          itemOrder:    it.display_order ?? Number.MAX_SAFE_INTEGER,
           soldOut:      it.is_sold_out ?? false,
           soldOutUntil: it.sold_out_until ?? null,
           hidden:       it.is_hidden ?? false,
@@ -138,15 +151,29 @@ export default function SoldOutHidden() {
     })
   }, [rows, search, showSoldOut, showHidden])
 
-  /** 그룹(분류·옵션그룹)으로 묶어 보여준다 — 어디에 걸린 품절인지가 이름만큼 중요하다 */
+  /**
+   * 그룹(분류·옵션그룹)으로 묶어 보여준다 — 어디에 걸린 품절인지가 이름만큼 중요하다.
+   *
+   * ⚠️ 순서는 **메뉴관리와 같아야 한다.** 전엔 메뉴를 이름순(`order('name')`)으로
+   *    받아 와서, 그룹 순서가 "이름순으로 훑을 때 먼저 나온 분류" 순이었다.
+   *    메뉴관리의 첫 분류가 '[NEW] 타코샐러드…' 인데 여기선 '기능성 건강음료' 가
+   *    맨 위에 있었던 이유다. 같은 메뉴판을 두 화면이 다른 순서로 보여주면
+   *    "내가 아까 본 그 자리" 가 매번 달라진다.
+   */
   const groups = useMemo(() => {
-    const map = new Map<string, Row[]>()
+    const map = new Map<string, { name: string; order: number; items: Row[] }>()
     for (const r of shown) {
-      if (!map.has(r.group)) map.set(r.group, [])
-      map.get(r.group)!.push(r)
+      if (!map.has(r.group)) map.set(r.group, { name: r.group, order: r.groupOrder, items: [] })
+      map.get(r.group)!.items.push(r)
     }
-    return [...map.entries()].map(([name, items]) => ({ name, items }))
+    const list = [...map.values()]
+    list.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, 'ko'))
+    for (const g of list) {
+      g.items.sort((a, b) => a.itemOrder - b.itemOrder || a.name.localeCompare(b.name, 'ko'))
+    }
+    return list
   }, [shown])
+
 
   const visibleIds = shown.map(r => r.id)
 
@@ -238,7 +265,7 @@ export default function SoldOutHidden() {
       </div>
 
       {/* 목록 */}
-      <div className="flex-1 min-h-0 overflow-y-auto" style={{ padding: '0 26px 90px' }}>
+      <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto" style={{ padding: '0 26px 90px' }}>
         {loading ? (
           <LoadingBlock />
         ) : shown.length === 0 ? (
@@ -253,7 +280,8 @@ export default function SoldOutHidden() {
         ) : groups.map(g => {
           const ids = g.items.map(r => r.id)
           return (
-            <div key={g.name} style={{ marginTop: 18 }}>
+            // data-group — 레일(GroupRail)이 이 값으로 찾아와 스크롤한다
+            <div key={g.name} data-group={g.name} style={{ marginTop: 18 }}>
               {/* 묶음 사이는 **여백**(marginTop 18)으로만 가른다. 막대를 그어 봤는데
                   분류가 몇 개 안 되는 화면(지금 5~6줄)에서는 줄보다 선이 더 눈에 띄었다. */}
               <div className="flex items-center gap-[12px] px-[12px]" style={{ height: 40 }}>
@@ -310,6 +338,12 @@ export default function SoldOutHidden() {
           )
         })}
       </div>
+
+      {/* 목차 레일 — 스크롤바 바로 옆. 세로 가운데에 둔다(노션과 같은 자리).
+          오른쪽 끝에서 6px — 스크롤바(보통 8~10px)를 비켜서면서도 붙어 보인다. */}
+      {!loading && groups.length > 1 && (
+        <GroupRail names={groups.map(g => g.name)} scroller={listRef} style={{ right: 6, top: '50%', transform: 'translateY(-50%)' }} />
+      )}
 
       {/* 작업 바 — 메뉴 화면과 같은 자리(왼쪽 아래)·같은 박스 */}
       {checked.size > 0 && (
