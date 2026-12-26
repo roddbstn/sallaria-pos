@@ -1557,8 +1557,12 @@ export default function Menus() {
                   {/* 메뉴 / 옵션 — 품절·숨김 화면과 같은 모양·같은 뜻.
                       메뉴 보기 리스트형에만 둔다. 박스형은 카드 안에 옵션을 늘어놓을
                       자리가 없고, 카테고리 보기는 분류가 주인이라 옵션이 낄 자리가 아니다. */}
+                  {/* 왼쪽 끝은 **위 분류 pill 띠와 같은 선**(GRID_PAD). 전엔 +12 라
+                      '전체' pill 보다 12px 안쪽에 서서, 같은 성격의 띠 두 줄이
+                      서로 어긋나 보였다. 줄의 체크박스 기둥(+12)은 아래 '전체 선택'이
+                      지킨다 — 이 버튼은 목록의 열이 아니라 **띠**다. */}
                   {menuViewMode === 'individual' && menuLayout === 'list' && (
-                    <div className="absolute flex items-center gap-[6px]" style={{ left: GRID_PAD + 12, top: topBandTop + 2 }}>
+                    <div className="absolute flex items-center gap-[6px]" style={{ left: GRID_PAD, top: topBandTop + 2 }}>
                       {(['menu', 'option'] as const).map(k => (
                         <button
                           key={k}
@@ -1578,8 +1582,12 @@ export default function Menus() {
                     <div
                       className="absolute flex items-center gap-[9px]"
                       style={{
-                        // 메뉴/옵션 pill 이 왼쪽에 서면 그 오른쪽으로 비켜 선다
-                        left: GRID_PAD + 12 + (menuViewMode === 'individual' && menuLayout === 'list' ? 150 : 0),
+                        // 메뉴/옵션 pill 이 왼쪽에 서면 그 오른쪽으로 비켜 선다.
+                        // pill 이 없을 때만 +12 — 줄의 체크박스와 같은 세로선에 서야
+                        // 눈이 체크박스 기둥을 따라 내려간다.
+                        left: menuViewMode === 'individual' && menuLayout === 'list'
+                          ? GRID_PAD + 150
+                          : GRID_PAD + 12,
                         top: topBandTop + 6,
                       }}
                     >
