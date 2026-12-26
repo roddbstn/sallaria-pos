@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { remainingTime, elapsedTime, pickupLabel, defaultPrepMins } from './pickup-time'
+import { remainingTime, elapsedTime, pickupLabel, defaultPrepMins, minutesUntilPickup } from './pickup-time'
 
 // 이 파일이 지키는 것: 홈 화면의 '남은 시간' 배지.
 //
@@ -119,5 +119,29 @@ describe('pickupLabel · defaultPrepMins', () => {
     expect(defaultPrepMins(25, 15)).toBe(25)
     expect(defaultPrepMins(undefined, 15)).toBe(15)
     expect(defaultPrepMins(0, 15)).toBe(15)   // '지금'(0)은 폴백으로 간다
+  })
+})
+
+describe('minutesUntilPickup — 지금 기준 남은 분', () => {
+  const ordered = '2026-12-26T12:06:00+09:00'   // 손님이 15분 뒤를 골랐다 → 12:21
+
+  it('시간이 흐르면 같이 줄어든다', () => {
+    expect(minutesUntilPickup(ordered, 15, new Date('2026-12-26T12:06:00+09:00'))).toBe(15)
+    expect(minutesUntilPickup(ordered, 15, new Date('2026-12-26T12:07:00+09:00'))).toBe(14)
+    expect(minutesUntilPickup(ordered, 15, new Date('2026-12-26T12:08:00+09:00'))).toBe(13)
+  })
+
+  it('남은 쪽은 올림 — 59초 남았으면 1분이다', () => {
+    expect(minutesUntilPickup(ordered, 15, new Date('2026-12-26T12:20:01+09:00'))).toBe(1)
+    expect(minutesUntilPickup(ordered, 15, new Date('2026-12-26T12:19:59+09:00'))).toBe(2)
+  })
+
+  it('약속 시각을 지나면 null — 부르는 쪽이 말을 바꾼다', () => {
+    expect(minutesUntilPickup(ordered, 15, new Date('2026-12-26T12:21:00+09:00'))).toBeNull()
+    expect(minutesUntilPickup(ordered, 15, new Date('2026-12-26T12:30:00+09:00'))).toBeNull()
+  })
+
+  it('주문시각이 깨져 있으면 null', () => {
+    expect(minutesUntilPickup('없는값', 15, new Date(ordered))).toBeNull()
   })
 })

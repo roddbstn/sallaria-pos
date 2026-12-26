@@ -41,6 +41,31 @@ export function readyClock(minutes: number, from: Date = new Date()): string {
   return `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
 }
 
+/**
+ * 손님이 원한 수령 시각까지 **지금** 몇 분 남았나.
+ *
+ * 팝업에 "손님은 15분 후(12:21)에 수령하길 원해요" 로 찍히는 그 수다.
+ * 전엔 orders.requested_pickup_minutes 를 그대로 적었다. 그건 **주문한 순간**
+ * 기준이라, 팝업이 3분째 떠 있으면 시계는 12:21 인데 문구는 여전히 '15분 후'였다.
+ * 괄호 안 시각과 앞의 분이 서로 안 맞는 말을 하고 있었던 셈이다.
+ *
+ * 반올림 방향은 remainingTime 과 같다 — 남은 쪽은 **올림**(59초 남았으면 '1분').
+ *
+ * @returns 남은 분. 0 이하(약속 시각을 지났다)면 null — 부르는 쪽이 말을 바꾼다.
+ *          '0분 후'라고 적으면 아직 안 지난 것처럼 읽힌다.
+ */
+export function minutesUntilPickup(
+  orderedAt: string,
+  requestedMinutes: number,
+  now: Date = new Date(),
+): number | null {
+  const due    = new Date(orderedAt).getTime() + requestedMinutes * 60_000
+  if (Number.isNaN(due)) return null
+  const diffMs = due - now.getTime()
+  if (diffMs <= 0) return null
+  return Math.ceil(diffMs / 60_000)
+}
+
 // ── 홈 화면 '남은 시간' ──────────────────────────────────────────────────────
 //
 // 홈에서 두 번째로 중요한 정보(첫째는 주문번호)라 멀리서도 읽혀야 하고, 그래서

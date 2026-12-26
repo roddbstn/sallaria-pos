@@ -10,7 +10,7 @@ import { useStore } from '../lib/store-context'
 import { useDeliveryTip } from '../hooks/useDeliveryTip'
 import { splitDeliveryFee } from '../lib/delivery-fee'
 import { maskName, maskPhone } from '../lib/mask'
-import { defaultPrepMins, readyClock } from '../lib/pickup-time'
+import { defaultPrepMins, readyClock, minutesUntilPickup } from '../lib/pickup-time'
 import { formatKstShortDateTime } from '../lib/datetime'
 import RevealText from './ui/RevealText'
 
@@ -248,7 +248,9 @@ export default function OrderPopup({ queue, onClose, onApprove, onError }: Props
                   absolute 로 가운데 박스를 띄우지 않는 이유: 오른쪽 거래처·주문자명은
                   길면 truncate 되는데, 흐름 밖으로 빼면 그 글자가 박스 밑으로
                   파고들어도 아무도 못 막는다. 흐름 안에 두면 서로 밀어낸다. */}
-              <div className="bg-[#6A635E] h-[102px] flex-shrink-0 px-[26px] flex items-stretch">
+              {/* 102 → 76. 가운데 '픽업까지 N분' 박스가 빠지면서 그 박스가 잡아 두던
+                  높이가 통째로 빈 칸이 됐다. 양쪽 다 한 줄짜리라 76 이면 넉넉하다. */}
+              <div className="bg-[#6A635E] h-[76px] flex-shrink-0 px-[26px] flex items-center">
                 {/* 주문번호와 이용방법은 **한 줄로** 둔다.
                     위아래로 쌓여 있을 땐 눈이 두 번 멈췄는데, 피크타임에 팝업에서
                     먼저 읽어야 하는 건 이 둘뿐이다. 한 줄이면 한 번에 들어온다.
@@ -259,8 +261,6 @@ export default function OrderPopup({ queue, onClose, onApprove, onError }: Props
                   </span>
                   <span className="text-[#FCFCFC] text-[30px] font-semibold leading-[36px]">{o.method}</span>
                 </div>
-
-                <HeaderTimeBox order={o} now={now} />
 
                 {/* 날짜 · 거래처 · 주문자를 **한 줄로**.
                     전엔 셋이 위아래로 쌓여 있었다. 왼쪽 주문번호는 이미 한 줄인데
@@ -470,9 +470,20 @@ export default function OrderPopup({ queue, onClose, onApprove, onError }: Props
                               {o.method === '배달' ? ' 배달 출발을 원해요' : ' 받으러 와요'}
                             </div>
                           )
+                          // 남은 분은 **지금 기준**으로 다시 센다. req 를 그대로 적으면
+                          // 팝업이 3분째 떠 있어도 '15분 후'라, 괄호 안 시각(12:21)과
+                          // 앞의 분이 서로 안 맞는 말을 한다. 위 now 가 20초마다 흐른다.
+                          const clock = readyClock(req, new Date(o.createdAt))
+                          const left  = minutesUntilPickup(o.createdAt, req, new Date(now))
+                          if (left == null) return (
+                            <div className="text-[15px] font-normal text-[#414141] mb-[28px]">
+                              손님이 원한 {o.method === '배달' ? '출발' : '수령'} 시각
+                              <span className="font-semibold text-[#1E1E1E]">({clock})</span>이 지났어요
+                            </div>
+                          )
                           return (
                             <div className="text-[15px] font-normal text-[#414141] mb-[28px]">
-                              손님은 <span className="font-semibold text-[#1E1E1E]">{req}분 후({readyClock(req, new Date(o.createdAt))})</span>에
+                              손님은 <span className="font-semibold text-[#1E1E1E]">{left}분 후({clock})</span>에
                               {o.method === '배달' ? ' 배달 출발을 원해요' : ' 수령하길 원해요'}
                             </div>
                           )
@@ -485,9 +496,11 @@ export default function OrderPopup({ queue, onClose, onApprove, onError }: Props
                             양 끝에 밀어 놨는데, 오른쪽 칼럼이 420 으로 넓어지면서 버튼과
                             숫자가 손가락 한 뼘씩 떨어졌다. 한 덩어리로 보여야 '이 수를
                             올리고 내리는 버튼'으로 읽힌다. */}
-                        <div className="flex items-center justify-center gap-[20px]">
+                        <div className="flex items-center justify-center gap-[10px]">
                           <StepBtn onClick={() => setPrepMins(p => Math.max(1, p - 1))} kind="minus" />
-                          <span className="text-[31px] font-semibold text-[#1E1E1E] leading-none tabular-nums w-[96px] text-center">
+                          {/* 칸 너비 고정 — 안 그러면 '5분'(한 자리)과 '40분'(두 자리)에서
+                              ± 버튼이 좌우로 흔들려 누르려던 자리가 값에 따라 움직인다 */}
+                          <span className="text-[33px] font-bold text-[#1E1E1E] leading-none tabular-nums w-[84px] text-center">
                             {prepMins}분
                           </span>
                           <StepBtn onClick={() => setPrepMins(p => Math.min(90, p + 1))} kind="plus" />
@@ -498,12 +511,12 @@ export default function OrderPopup({ queue, onClose, onApprove, onError }: Props
                             5+3으로 깨진다 — Figma 좌표(폭 57 · 간격 10 · 총 258 가운데정렬) 그대로 그리드로 박는다 */}
                         {/* mb-[10px] — 안내 박스를 뺐더니 칩이 거부·접수 버튼에 바로 붙었다.
                             터치 POS 라 두 덩어리가 닿아 있으면 40분을 누르려다 접수가 눌린다. */}
-                        <div className="mt-[20px] mb-[10px] grid grid-cols-4 gap-x-[10px] gap-y-[12px] w-[258px] mx-auto">
+                        <div className="mt-[20px] mb-[10px] grid grid-cols-4 gap-x-[10px] gap-y-[12px] w-[294px] mx-auto">
                           {PREP_PRESETS.map(mins => (
                             <button
                               key={mins}
                               onClick={() => setPrepMins(mins)}
-                              className={`w-[57px] py-[8px] rounded-[10px] border text-[15px] font-medium transition-colors
+                              className={`w-[66px] py-[11px] rounded-[10px] border text-[17px] font-medium transition-colors
                                 ${prepMins === mins
                                   ? 'bg-[#6A635E] text-[#F9F9F9] border-[#6A635E]'
                                   : 'bg-transparent text-[#414141] border-[#D9D9D9] hover:bg-[#F2F2F2]'}`}>
@@ -614,33 +627,6 @@ export default function OrderPopup({ queue, onClose, onApprove, onError }: Props
  * 남은 시간은 **지금 기준**이다. 손님이 고른 분수를 그대로 적으면 팝업이 떠 있는
  * 동안 점점 거짓말이 된다. now 가 20초마다 흐른다.
  */
-function HeaderTimeBox({ order, now }: { order: Order; now: number }) {
-  const req = order.requestedPickupMinutes
-
-  // 셀 기준이 없으면 박스를 아예 안 띄운다.
-  //   · 배달 — 손님이 수령 시간을 고르는 자리가 애초에 없다
-  //   · 포장·매장식사인데 손님이 안 고른 경우
-  // 전엔 이때 '주문 시간 + 시각'을 대신 적었는데, 그 시각은 이미 헤더 오른쪽에
-  // '11.2 17:31' 로 나와 있다. 같은 사실을 두 번 적으면서 자리만 차지했다.
-  // 이 박스가 답하는 질문은 "얼마나 남았나" 하나다. 답이 없으면 질문도 치운다.
-  if (order.method === '배달' || req == null) return null
-
-  const label = order.method === '포장' ? '픽업까지' : '방문까지'
-  const leftMs = new Date(order.createdAt).getTime() + req * 60_000 - now
-  // 올림이라 30초 남았을 때 '1분'이 된다. 내림이면 '0분'이 되어 이미 지난 것처럼 읽힌다.
-  const left  = Math.ceil(leftMs / 60_000)
-  const value = left <= 0 ? '지금' : `${left}분`
-
-  return (
-    // 라벨 위, 값 아래. 라벨은 얇게 값은 크게 — 읽어야 하는 건 수(N분)이고
-    // '픽업까지'는 그 수가 무엇인지 알려주는 꼬리표다.
-    <div className="flex-shrink-0 self-center mx-[14px] rounded-[10px] bg-[#E8E4E2] px-[14px] py-[9px] text-center">
-      <div className="text-[13px] font-normal leading-none text-[#2C261F]">{label}</div>
-      <div className="mt-[7px] text-[26px] font-bold leading-none text-[#2C261F] tabular-nums">{value}</div>
-    </div>
-  )
-}
-
 /**
  * 오른쪽 위 — 손님이 남긴 것들(요청사항 · 배달 주소 · 연락 요청).
  *
