@@ -268,14 +268,21 @@ export default function SoldOutHidden() {
                 const on    = checked.has(r.id)
                 const state = soldOutState(r.soldOut, r.soldOutUntil)
                 return (
+                  // 줄 사이 구분선은 뺐다. 분류 머리글과 줄이 모두 선을 들고 있으니
+                  // 화면이 가로줄로 꽉 차서, 정작 봐야 할 배지(품절·숨김)보다 선이
+                  // 먼저 눈에 들어왔다. 줄 높이(56)와 호버 배경만으로 갈린다.
+                  //
+                  // 왼쪽 패딩은 분류 머리글(12)보다 한 단 안쪽(28)으로 넣는다 —
+                  // 어느 분류에 딸린 줄인지가 들여쓰기로 읽힌다. 전엔 둘이 같은
+                  // 세로선에 서 있어서 분류와 메뉴가 같은 층으로 보였다.
                   <Pressable
                     key={r.id}
                     onClick={() => setChecked(prev => toggleOne(prev, r.id))}
                     onLongPress={() => setChecked(prev => toggleOne(prev, r.id))}
-                    className={`pressable-row flex items-center gap-[12px] px-[12px] border-b border-[#EDEBE9] cursor-pointer ${
+                    className={`pressable-row flex items-center gap-[12px] pr-[12px] cursor-pointer ${
                       on ? 'bg-[#EFECEA]' : 'hover:bg-[#F7F6F5]'
                     }`}
-                    style={{ height: 56 }}
+                    style={{ height: 56, paddingLeft: 28 }}
                   >
                     <SelectBox
                       state={on ? 'all' : 'none'}
