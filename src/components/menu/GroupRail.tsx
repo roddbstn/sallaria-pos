@@ -76,7 +76,7 @@ export default function GroupRail({
     <div
       onMouseEnter={() => { hold(); setOpen(true) }}
       onMouseLeave={leave}
-      className={`absolute z-20 flex flex-col items-end justify-center gap-[7px] transition-[background-color,box-shadow,padding] duration-150 ${
+      className={`absolute z-20 flex flex-col items-end justify-center gap-[2px] transition-[background-color,box-shadow,padding] duration-150 ${
         open ? 'rounded-[12px] bg-white/95 backdrop-blur-[2px] shadow-[0_2px_14px_rgba(44,38,31,0.14)]' : ''
       }`}
       // 펼치면 바탕을 깐다 — 이름이 목록 글자 위에 그대로 겹치면 둘 다 안 읽힌다.
@@ -86,12 +86,15 @@ export default function GroupRail({
       {names.map((name, i) => {
         const on = i === active
         return (
+          // 줄 높이 18 + 간격 7 = 한 칸 25px 이었다. 분류가 21개면 525px —
+          // 목록만큼 긴 목차가 돼서 '훑는 장치' 가 아니라 또 하나의 긴 목록이었다.
+          // 17 + 2 = 19px 로 좁히면 같은 21개가 400px 안에 들어온다.
           <button
             key={`${name}-${i}`}
             onClick={() => go(i)}
             title={name}
             className="group flex items-center justify-end gap-[8px] w-full text-right"
-            style={{ height: 18 }}
+            style={{ height: 17 }}
           >
             {/* 이름은 펼쳤을 때만. 접혀 있을 땐 폭 0 이라 자리를 안 먹는다 */}
             <span
